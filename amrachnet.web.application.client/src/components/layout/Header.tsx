@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Search, ShoppingCart, User, ChevronDown, Menu, Globe, MessageCircle, Heart, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Search, ShoppingCart, User, ChevronDown, Menu, Globe, MessageCircle, Heart, X, LayoutDashboard, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/context/AuthContext";
 import logoImage from "@/assets/image/LOGOCLEAN.png";
 
 const categories = [
@@ -19,6 +21,23 @@ export const Header = () => {
   const [selectedCategory, setSelectedCategory] = useState("All Categories");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const navigate = useNavigate();
+  const { isAuthenticated, logout } = useAuth();
+
+  const handleAuthClick = () => {
+    if (isAuthenticated) {
+      navigate("/dashboard");
+    } else {
+      navigate("/login");
+    }
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleLogout = () => {
+    logout();
+    setIsMobileMenuOpen(false);
+    navigate("/");
+  };
 
   return (
     <header className="sticky top-0 z-50 bg-card shadow-card">
@@ -54,7 +73,7 @@ export const Header = () => {
       <div className="container mx-auto px-4 py-4">
         <div className="flex items-center gap-2 md:gap-8">
           {/* Mobile Menu Button */}
-          <button 
+          <button
             className="md:hidden p-2"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           >
@@ -62,23 +81,22 @@ export const Header = () => {
           </button>
 
           {/* Logo */}
-          <a href="/" className="flex-shrink-0">
+          <Link to="/" className="flex-shrink-0">
             <div className="flex items-center gap-3">
-              <img 
-                src={logoImage} 
-                alt="B2B Marketplace Logo" 
+              <img
+                src={logoImage}
+                alt="B2B Marketplace Logo"
                 className="h-12 md:h-48 w-auto"
               />
-            
             </div>
-          </a>
+          </Link>
 
           {/* Search Bar - Desktop */}
           <div className="hidden md:flex flex-1 max-w-3xl">
             <div className="flex w-full">
               {/* Category Dropdown */}
               <div className="relative">
-                <button 
+                <button
                   className="flex items-center gap-2 h-11 px-4 bg-secondary border border-r-0 border-input rounded-l-md hover:bg-muted transition-colors"
                   onClick={() => setIsMenuOpen(!isMenuOpen)}
                 >
@@ -102,14 +120,14 @@ export const Header = () => {
                   </div>
                 )}
               </div>
-              
+
               {/* Search Input */}
               <Input
                 type="text"
                 placeholder="Search products, suppliers, or categories..."
                 className="h-11 rounded-none border-input focus-visible:ring-primary"
               />
-              
+
               {/* Search Button */}
               <Button variant="search" size="lg" className="h-11">
                 <Search className="h-5 w-5" />
@@ -135,10 +153,24 @@ export const Header = () => {
                 3
               </span>
             </button>
-            <Button variant="hero" size="default">
-              <User className="h-4 w-4" />
-              Sign In
-            </Button>
+
+            {isAuthenticated ? (
+              <div className="flex items-center gap-2">
+                <Button variant="hero" size="default" onClick={() => navigate("/dashboard")}>
+                  <LayoutDashboard className="h-4 w-4" />
+                  Dashboard
+                </Button>
+                <Button variant="outline" size="default" onClick={handleLogout}>
+                  <LogOut className="h-4 w-4" />
+                  Logout
+                </Button>
+              </div>
+            ) : (
+              <Button variant="hero" size="default" onClick={handleAuthClick}>
+                <User className="h-4 w-4" />
+                Sign In
+              </Button>
+            )}
           </div>
 
           {/* Mobile Actions - Simplified */}
@@ -149,7 +181,7 @@ export const Header = () => {
                 3
               </span>
             </button>
-            <Button variant="hero" size="sm">
+            <Button variant="hero" size="sm" onClick={handleAuthClick}>
               <User className="h-4 w-4" />
             </Button>
           </div>
@@ -195,16 +227,16 @@ export const Header = () => {
       {isMobileMenuOpen && (
         <>
           {/* Overlay */}
-          <div 
+          <div
             className="fixed inset-0 bg-black/50 z-40 md:hidden"
             onClick={() => setIsMobileMenuOpen(false)}
           />
-          
+
           {/* Drawer */}
           <div className="fixed left-0 top-0 bottom-0 w-80 bg-card z-50 shadow-xl md:hidden overflow-y-auto">
             <div className="p-4">
               {/* Close Button */}
-              <button 
+              <button
                 className="absolute top-4 right-4"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
@@ -213,18 +245,31 @@ export const Header = () => {
 
               {/* Logo */}
               <div className="mb-6">
-                <img 
-                  src={logoImage} 
-                  alt="B2B Marketplace Logo" 
+                <img
+                  src={logoImage}
+                  alt="B2B Marketplace Logo"
                   className="h-16 w-auto"
                 />
               </div>
 
-              {/* Sign In */}
-              <Button variant="hero" className="w-full mb-6">
-                <User className="h-4 w-4 mr-2" />
-                Sign In
-              </Button>
+              {/* Sign In / Dashboard */}
+              {isAuthenticated ? (
+                <div className="space-y-2 mb-6">
+                  <Button variant="hero" className="w-full" onClick={() => { navigate("/dashboard"); setIsMobileMenuOpen(false); }}>
+                    <LayoutDashboard className="h-4 w-4 mr-2" />
+                    Dashboard
+                  </Button>
+                  <Button variant="outline" className="w-full" onClick={handleLogout}>
+                    <LogOut className="h-4 w-4 mr-2" />
+                    Logout
+                  </Button>
+                </div>
+              ) : (
+                <Button variant="hero" className="w-full mb-6" onClick={handleAuthClick}>
+                  <User className="h-4 w-4 mr-2" />
+                  Sign In
+                </Button>
+              )}
 
               {/* Navigation Links */}
               <nav className="space-y-4">

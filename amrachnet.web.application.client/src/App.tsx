@@ -3,8 +3,22 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "@/context/AuthContext";
+import ProtectedRoute from "@/context/ProtectedRoute";
+import RequireRole from "@/components/RequireRole";
+import DashboardLayout from "@/components/layout/DashboardLayout";
 import Index from "./pages/index";
 import NotFound from "./pages/NotFound";
+import Login from "./pages/auth/Login";
+import SignUp from "./pages/auth/SignUp";
+import PasswordReset from "./pages/auth/PasswordReset";
+import Dashboard from "@/components/dashboard/Dashboard";
+import Users from "@/components/dashboard/Users";
+import Reports from "@/components/dashboard/Reports";
+import Settings from "@/components/dashboard/Settings";
+import Account from "@/pages/account/Account";
+import SupplierVerification from "@/components/dashboard/SupplierVerification";
+import SupplierSignUp from "@/pages/auth/SupplierSignUp";
 
 const queryClient = new QueryClient();
 
@@ -13,12 +27,35 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <BrowserRouter basename="/amrach-net-frontend">
-        <Routes>
-          <Route path="/" element={<Index />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <AuthProvider>
+          <Routes>
+            {/* Public */}
+            <Route path="/" element={<Index />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<SignUp />} />
+            <Route path="/forgot-password" element={<PasswordReset />} />
+            <Route path="/signup/supplier" element={<SupplierSignUp />} />
+
+            {/* Authenticated (any role) */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/account" element={<Account />} />
+
+              {/* Admin-only dashboard */}
+              <Route element={<RequireRole roles={["Admin"]} />}>
+                <Route path="/dashboard" element={<DashboardLayout />}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="users" element={<Users />} />
+                  <Route path="reports" element={<Reports />} />
+                  <Route path="settings" element={<Settings />} />
+                  <Route path="/dashboard/supplier-verification" element={<SupplierVerification />} />
+                </Route>
+              </Route>
+            </Route>
+
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
