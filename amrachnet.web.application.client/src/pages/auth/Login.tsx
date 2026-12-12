@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { homeRouteFor } from "@/lib/roles";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 
 const schema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -48,7 +49,8 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-8 p-6">
+      <BrandLogo />
       <form onSubmit={handleSubmit(onSubmit)} className="w-full max-w-sm space-y-4">
         <h1 className="text-2xl font-semibold">Sign in</h1>
 

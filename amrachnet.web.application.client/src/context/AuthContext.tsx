@@ -36,11 +36,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { bootstrap(); }, [bootstrap]);
 
-  useEffect(() => {
-    const onUnauthorized = () => { setUser(null); };
-    window.addEventListener("auth:unauthorized", onUnauthorized);
-    return () => window.removeEventListener("auth:unauthorized", onUnauthorized);
-  }, []);
+useEffect(() => {
+  const handleVerify = async () => {
+    if (!tokenStore.get()) {
+      setUser(null);
+      return;
+    }
+    try {
+      // Re-verify token validity before logging out
+      const me = await authService.me();
+      setUser(me);   // Refresh user, stay logged in
+    } catch {
+      // Token is truly invalid
+      tokenStore.clear();
+      setUser(null);
+    }
+  };
+
+  window.addEventListener("auth:verify", handleVerify);
+  return () => window.removeEventListener("auth:verify", handleVerify);
+}, []);
 
  const login = useCallback(async (req: LoginRequest): Promise<AuthUser> => {
   const { user } = await authService.login(req);

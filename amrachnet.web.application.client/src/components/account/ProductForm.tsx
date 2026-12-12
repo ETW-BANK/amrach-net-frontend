@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -60,6 +60,7 @@ interface Props {
 export default function ProductForm({ open, onOpenChange, supplierId, product }: Props) {
   const queryClient = useQueryClient();
   const isEdit = !!product;
+  const [showCreateSuccess, setShowCreateSuccess] = useState(false);
 
   const categories = useQuery({
     queryKey: ["categories"],
@@ -143,11 +144,16 @@ export default function ProductForm({ open, onOpenChange, supplierId, product }:
         ? productService.update(product!.id, payload)
         : productService.create(payload);
     },
-    onSuccess: () => {
-      toast.success(isEdit ? "Product updated" : "Product created");
-      queryClient.invalidateQueries({ queryKey: ["products", supplierId] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["products"] });
       reset();
-      onOpenChange(false);
+      if (isEdit) {
+        toast.success("Product updated");
+        onOpenChange(false);
+      } else {
+        toast.success("Product created");
+        setShowCreateSuccess(true);
+      }
     },
     onError: (err) => toast.error(extractApiError(err)),
   });
@@ -156,12 +162,54 @@ export default function ProductForm({ open, onOpenChange, supplierId, product }:
   const categoryId = watch("categoryId");
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setShowCreateSuccess(false);
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+        {showCreateSuccess && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Product added</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <p className="text-center text-muted-foreground">
+                Your product was added. Would you like to add another?
+              </p>
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="button"
+                  onClick={() => {
+                    reset();
+                    setShowCreateSuccess(false);
+                  }}
+                >
+                  <Plus className="h-4 w-4 mr-2" /> Add another product
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setShowCreateSuccess(false);
+                    onOpenChange(false);
+                  }}
+                >
+                  Done — view products
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+        <DialogHeader className={showCreateSuccess ? "hidden" : undefined}>
           <DialogTitle>{isEdit ? "Edit product" : "Add product"}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-4">
+        <form
+          onSubmit={handleSubmit((v) => mutation.mutate(v))}
+          className={`space-y-4${showCreateSuccess ? " hidden" : ""}`}
+        >
           <div className="grid grid-cols-2 gap-3">
             <Field label="Name" error={errors.name?.message}>
               <Input {...register("name")} placeholder="Cotton T-Shirt" />

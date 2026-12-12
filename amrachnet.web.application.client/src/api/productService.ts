@@ -8,11 +8,13 @@ import type {
 
 export const productService = {
   async listBySupplier(supplierId: number, includeInactive = true): Promise<Product[]> {
-    const { data } = await apiClient.get<Product[]>(
+    const { data } = await apiClient.get<{ value: Product[]; Count: number } | Product[]>(
       `/api/Product/supplier/${supplierId}`,
       { params: { includeInactive } }
     );
-    return Array.isArray(data) ? data : [];
+    // Handle both shapes: bare array or { value: [...] }
+    if (Array.isArray(data)) return data;
+    return data.value ?? [];
   },
 
   async getById(id: number): Promise<Product> {
@@ -34,13 +36,18 @@ export const productService = {
     await apiClient.delete(`/api/Product/${id}`);
   },
 
-  async toggleStatus(id: number): Promise<Product> {
-    const { data } = await apiClient.post<Product>(`/api/Product/${id}/toggle-status`);
-    return data;
+  async toggleStatus(id: number, isActive: boolean): Promise<void> {
+    // Backend expects PATCH with boolean body
+    await apiClient.patch(`/api/Product/${id}/toggle-status`, isActive, {
+      headers: { "Content-Type": "application/json" },
+    });
   },
 
   async listCategories(): Promise<Category[]> {
-    const { data } = await apiClient.get<Category[]>("/api/Category");
-    return Array.isArray(data) ? data : [];
+    const { data } = await apiClient.get<{ value: Category[]; Count: number } | Category[]>(
+      "/api/Category"
+    );
+    if (Array.isArray(data)) return data;
+    return data.value ?? [];
   },
 };

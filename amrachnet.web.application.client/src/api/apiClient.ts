@@ -36,8 +36,12 @@ apiClient.interceptors.response.use(
   (res) => res,
   (error: AxiosError) => {
     if (error.response?.status === 401) {
-      tokenStore.clear();
-      window.dispatchEvent(new Event("auth:unauthorized"));
+      const url = error.config?.url ?? "";
+      // Don't verify for auth endpoints — their 401s are legitimate
+      if (!url.includes("/Auth/login") && !url.includes("/Auth/logout")) {
+        // Ask AuthContext to verify via /me before clearing session
+        window.dispatchEvent(new Event("auth:verify"));
+      }
     }
     return Promise.reject(error);
   }

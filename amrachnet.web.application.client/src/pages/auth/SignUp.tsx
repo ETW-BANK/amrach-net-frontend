@@ -10,6 +10,7 @@ import { extractApiError } from "@/api/apiClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 import {
     Select,
     SelectContent,
@@ -74,7 +75,8 @@ export default function SignUp() {
     const companyId = watch("companyId");
 
     return (
-        <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="min-h-screen flex flex-col items-center justify-center gap-8 p-6">
+            <BrandLogo />
             <form
                 onSubmit={handleSubmit((v) => mutation.mutate(v))}
                 className="w-full max-w-md space-y-4"

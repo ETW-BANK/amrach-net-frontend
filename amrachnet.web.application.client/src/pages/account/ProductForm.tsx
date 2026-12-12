@@ -1,0 +1,355 @@
+import { useState } from "react";
+import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { productService } from "@/api/productService";
+import { extractApiError } from "@/api/apiClient";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Card } from "@/components/ui/card";
+import {
+    Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import {
+    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { Plus, Trash2, Image as ImageIcon } from "lucide-react";
+import type { Product } from "@/types/product";
+
+const UNITS = ["piece", "kg", "liter", "meter", "box", "pack", "set"];
+const CURRENCIES = ["ETB", "USD", "EUR"];
+
+// ← REMOVED: const [showSuccess, setShowSuccess] = useState(false);
+// It was here, at module scope, which is illegal.
+
+const variantSchema = z.object({
+    variantName: z.string().min(1, "Name required").max(100),
+    specificationsJson: z.string().optional(),
+    price: z.coerce.number().min(0.01, "Min 0.01"),
+    discountedPrice: z.union([z.coerce.number().min(0), z.literal("")]).optional(),
+    currency: z.string().min(1),
+    initialQuantity: z.coerce.number().int().min(0).optional(),
+});
+
+const imageSchema = z.object({
+    imageUrl: z.string().url("Must be a valid URL"),
+    isPrimary: z.boolean(),
+});
+
+const schema = z.object({
+    name: z.string().min(2).max(200),
+    description: z.string().min(10).max(2000),
+    specifications: z.string().max(2000).optional(),
+    unitOfMeasure: z.string().min(1),
+    minimumOrderQuantity: z.coerce.number().int().min(1),
+    leadTimeDays: z.coerce.number().int().min(0),
+    categoryId: z.string().min(1, "Select a category"),
+    variants: z.array(variantSchema).min(1, "Add at least one variant"),
+    images: z.array(imageSchema).optional(),
+});
+type FormValues = z.infer<typeof schema>;
+
+interface Props {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    supplierId: number;
+    product?: Product | null;
+}
+
+export default function ProductForm({ open, onOpenChange, supplierId, product }: Props) {
+    const queryClient = useQueryClient();
+    const isEdit = !!product;
+
+    // ← ADD THIS HERE (inside the component)
+    const [showSuccess, setShowSuccess] = useState(false);
+
+    const categories = useQuery({
+        queryKey: ["categories"],
+        queryFn: productService.listCategories,
+        enabled: open,
+        retry: false,
+    });
+
+    const {
+        register, handleSubmit, setValue, watch, reset, control,
+        formState: { errors },
+    } = useForm<FormValues>({
+        resolver: zodResolver(schema),
+        defaultValues: product
+            ? {
+                name: product.name,
+                description: product.description,
+                specifications: product.specifications ?? "",
+                unitOfMeasure: product.unitOfMeasure,
+                minimumOrderQuantity: product.minimumOrderQuantity,
+                leadTimeDays: product.leadTimeDays,
+                categoryId: String(product.categoryId),
+                variants: product.variants.map((v) => ({
+                    variantName: v.variantName,
+                    specificationsJson: v.specificationsJson ?? "",
+                    price: v.price,
+                    discountedPrice: v.discountedPrice ?? undefined,
+                    currency: v.currency,
+                    initialQuantity: v.initialQuantity ?? undefined,
+                })),
+                images: product.images.map((i) => ({
+                    imageUrl: i.imageUrl,
+                    isPrimary: i.isPrimary,
+                })),
+            }
+            : {
+                unitOfMeasure: "piece",
+                minimumOrderQuantity: 1,
+                leadTimeDays: 1,
+                variants: [{ variantName: "Standard", currency: "ETB", price: 0 }],
+                images: [],
+            },
+    });
+
+    const variantsArray = useFieldArray({ control, name: "variants" });
+    const imagesArray = useFieldArray({ control, name: "images" });
+
+    const mutation = useMutation({
+        mutationFn: async (v: FormValues) => {
+            const payload = {
+                name: v.name,
+                description: v.description,
+                specifications: v.specifications || null,
+                unitOfMeasure: v.unitOfMeasure,
+                minimumOrderQuantity: v.minimumOrderQuantity,
+                leadTimeDays: v.leadTimeDays,
+                categoryId: Number(v.categoryId),
+                supplierId,
+                variants: v.variants.map((vr) => ({
+                    variantName: vr.variantName,
+                    specificationsJson: vr.specificationsJson || null,
+                    price: Number(vr.price),
+                    discountedPrice:
+                        typeof vr.discountedPrice === "number" ? vr.discountedPrice : null,
+                    currency: vr.currency,
+                    initialQuantity:
+                        typeof vr.initialQuantity === "number" ? vr.initialQuantity : null,
+                })),
+                images: (v.images ?? []).map((img) => ({
+                    imageUrl: img.imageUrl,
+                    isPrimary: img.isPrimary,
+                })),
+            };
+            return isEdit
+                ? productService.update(product!.id, payload)
+                : productService.create(payload);
+        },
+ onSuccess: () => {
+  toast.success(isEdit ? "Product updated" : "Product created");
+  queryClient.invalidateQueries({ queryKey: ["products"] });
+  reset();
+  setShowSuccess(true);
+},
+        onError: (err) => toast.error(extractApiError(err)),
+    });
+    const unit = watch("unitOfMeasure");
+    const categoryId = watch("categoryId");
+console.log("[ProductForm render] showSuccess:", showSuccess, "isEdit:", isEdit);
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(o) => {
+                onOpenChange(o);
+                if (!o) setShowSuccess(false);
+            }}
+        >
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                {showSuccess ? (
+                    <>
+                        <DialogHeader>
+                            <DialogTitle>Success!</DialogTitle>
+                        </DialogHeader>
+                        <div className="space-y-4 py-4">
+                            <p className="text-center text-muted-foreground">
+                                {isEdit ? "Product updated successfully." : "Product created successfully."}
+                            </p>
+                            <div className="flex flex-col gap-2">
+                                {!isEdit && (
+                                    <Button onClick={() => setShowSuccess(false)}>
+                                        <Plus className="h-4 w-4 mr-2" /> Add another product
+                                    </Button>
+                                )}
+                                <Button
+                                    variant="outline"
+                                    onClick={() => {
+                                        setShowSuccess(false);
+                                        onOpenChange(false);
+                                    }}
+                                >
+                                    {isEdit ? "Close" : "Done — view products"}
+                                </Button>
+                            </div>
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <DialogHeader>
+                            <DialogTitle>{isEdit ? "Edit product" : "Add product"}</DialogTitle>
+                        </DialogHeader>
+                        <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-4">
+                            <div className="grid grid-cols-2 gap-3">
+                                <Field label="Name" error={errors.name?.message}>
+                                    <Input {...register("name")} placeholder="Cotton T-Shirt" />
+                                </Field>
+                                <Field label="Category" error={errors.categoryId?.message}>
+                                    <Select value={categoryId ?? ""} onValueChange={(v) => setValue("categoryId", v)}>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder={categories.isLoading ? "Loading…" : "Select"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {categories.data?.map((c) => (
+                                                <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
+                            </div>
+
+                            <Field label="Description" error={errors.description?.message}>
+                                <Textarea rows={2} {...register("description")} />
+                            </Field>
+
+                            <Field label="Specifications (optional)">
+                                <Textarea rows={2} {...register("specifications")} />
+                            </Field>
+
+                            <div className="grid grid-cols-3 gap-3">
+                                <Field label="Unit" error={errors.unitOfMeasure?.message}>
+                                    <Select value={unit ?? ""} onValueChange={(v) => setValue("unitOfMeasure", v)}>
+                                        <SelectTrigger><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            {UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
+                                <Field label="MOQ" error={errors.minimumOrderQuantity?.message}>
+                                    <Input type="number" min={1} {...register("minimumOrderQuantity")} />
+                                </Field>
+                                <Field label="Lead time (days)" error={errors.leadTimeDays?.message}>
+                                    <Input type="number" min={0} {...register("leadTimeDays")} />
+                                </Field>
+                            </div>
+
+                            <Card className="p-3 space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="font-medium">Variants</h3>
+                                    <Button
+                                        type="button" variant="outline" size="sm"
+                                        onClick={() => variantsArray.append({ variantName: "", currency: "ETB", price: 0 })}
+                                    >
+                                        <Plus className="h-3 w-3 mr-1" /> Add variant
+                                    </Button>
+                                </div>
+                                {variantsArray.fields.map((field, idx) => (
+                                    <Card key={field.id} className="p-3 space-y-2">
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <Field label="Variant name" error={errors.variants?.[idx]?.variantName?.message}>
+                                                <Input {...register(`variants.${idx}.variantName`)} placeholder="Small / Red" />
+                                            </Field>
+                                            <Field label="Specs (optional)">
+                                                <Input {...register(`variants.${idx}.specificationsJson`)} />
+                                            </Field>
+                                        </div>
+                                        <div className="grid grid-cols-4 gap-2">
+                                            <Field label="Price" error={errors.variants?.[idx]?.price?.message}>
+                                                <Input type="number" step="0.01" {...register(`variants.${idx}.price`)} />
+                                            </Field>
+                                            <Field label="Discounted">
+                                                <Input type="number" step="0.01" {...register(`variants.${idx}.discountedPrice`)} />
+                                            </Field>
+                                            <Field label="Currency">
+                                                <select
+                                                    {...register(`variants.${idx}.currency`)}
+                                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                                >
+                                                    {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                                                </select>
+                                            </Field>
+                                            <Field label="Qty">
+                                                <Input type="number" min={0} {...register(`variants.${idx}.initialQuantity`)} />
+                                            </Field>
+                                        </div>
+                                        {variantsArray.fields.length > 1 && (
+                                            <Button
+                                                type="button" variant="ghost" size="sm"
+                                                onClick={() => variantsArray.remove(idx)}
+                                            >
+                                                <Trash2 className="h-3 w-3 mr-1" /> Remove variant
+                                            </Button>
+                                        )}
+                                    </Card>
+                                ))}
+                            </Card>
+
+                            <Card className="p-3 space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="font-medium flex items-center gap-1">
+                                        <ImageIcon className="h-4 w-4" /> Images (optional)
+                                    </h3>
+                                    <Button
+                                        type="button" variant="outline" size="sm"
+                                        onClick={() => imagesArray.append({ imageUrl: "", isPrimary: false })}
+                                    >
+                                        <Plus className="h-3 w-3 mr-1" /> Add image
+                                    </Button>
+                                </div>
+                                {imagesArray.fields.length === 0 && (
+                                    <p className="text-xs text-muted-foreground">
+                                        Use direct image URLs under 500 chars (e.g., https://picsum.photos/400).
+                                    </p>
+                                )}
+                                {imagesArray.fields.map((field, idx) => (
+                                    <div key={field.id} className="flex gap-2 items-end">
+                                        <Field label="Image URL" error={errors.images?.[idx]?.imageUrl?.message}>
+                                            <Input {...register(`images.${idx}.imageUrl`)} placeholder="https://…" />
+                                        </Field>
+                                        <label className="flex items-center gap-1 text-xs pb-3">
+                                            <input type="checkbox" {...register(`images.${idx}.isPrimary`)} />
+                                            Primary
+                                        </label>
+                                        <Button
+                                            type="button" variant="ghost" size="icon"
+                                            onClick={() => imagesArray.remove(idx)}
+                                        >
+                                            <Trash2 className="h-3 w-3" />
+                                        </Button>
+                                    </div>
+                                ))}
+                            </Card>
+
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                                    Cancel
+                                </Button>
+                                <Button type="submit" disabled={mutation.isPending}>
+                                    {mutation.isPending ? "Saving…" : isEdit ? "Save changes" : "Create product"}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </>
+                )}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function Field({
+    label, error, children,
+}: { label: string; error?: string; children: React.ReactNode }) {
+    return (
+        <div className="space-y-1">
+            <Label>{label}</Label>
+            {children}
+            {error && <p className="text-xs text-destructive">{error}</p>}
+        </div>
+    );
+}

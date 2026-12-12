@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { CheckCircle, Search, ArrowLeft } from "lucide-react";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 
 interface LicenseSummary {
   licenseNo: string;
@@ -213,7 +214,8 @@ export default function SupplierSignUp() {
   });
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-8 p-6">
+      <BrandLogo />
       <div className="w-full max-w-lg space-y-6">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold">Register as a Supplier</h1>

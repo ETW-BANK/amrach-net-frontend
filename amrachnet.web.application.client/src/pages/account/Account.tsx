@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { LogOut, Store, Package, Settings, User as UserIcon } from "lucide-react";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 
 export default function Account() {
   const { user, logout } = useAuth();
@@ -11,7 +12,7 @@ export default function Account() {
 
   const handleLogout = () => {
     logout();
-    navigate("/login", { replace: true });
+    navigate("/", { replace: true });
   };
 
   const displayName =
@@ -22,10 +23,14 @@ export default function Account() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <Link to="/" className="font-semibold text-lg">AmrachNet</Link>
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <BrandLogo />
           <div className="flex items-center gap-3">
-            <Link to="/"><Button variant="ghost" size="sm"><Store className="h-4 w-4 mr-2" /> Storefront</Button></Link>
+            <Link to="/">
+              <Button variant="ghost" size="sm">
+                <Store className="h-4 w-4 mr-2" /> Storefront
+              </Button>
+            </Link>
             <Button variant="outline" size="sm" onClick={handleLogout}>
               <LogOut className="h-4 w-4 mr-2" /> Logout
             </Button>
@@ -38,7 +43,9 @@ export default function Account() {
           <h1 className="text-2xl font-semibold">Welcome, {displayName}</h1>
           <p className="text-sm text-muted-foreground">{user?.email}</p>
           <div className="flex gap-1 pt-1">
-            {user?.roles?.map((r) => <Badge key={r} variant="secondary">{r}</Badge>)}
+            {user?.roles?.map((r) => (
+              <Badge key={r} variant="secondary">{r}</Badge>
+            ))}
           </div>
         </div>
 
@@ -83,7 +90,9 @@ export default function Account() {
               <Store className="h-4 w-4" /> Browse
             </div>
             <p className="text-sm">Explore the marketplace.</p>
-            <Link to="/"><Button variant="outline" size="sm">Go to storefront →</Button></Link>
+            <Link to="/">
+              <Button variant="outline" size="sm">Go to storefront →</Button>
+            </Link>
           </Card>
 
           <Card className="p-6 space-y-2">

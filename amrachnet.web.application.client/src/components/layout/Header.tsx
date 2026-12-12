@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Search, ShoppingCart, User, ChevronDown, Menu, Globe, MessageCircle, Heart, X, LayoutDashboard, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
-import logoImage from "@/assets/image/LOGOCLEAN.png";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 
 const categories = [
   "All Categories",
@@ -81,15 +81,7 @@ export const Header = () => {
           </button>
 
           {/* Logo */}
-          <Link to="/" className="flex-shrink-0">
-            <div className="flex items-center gap-3">
-              <img
-                src={logoImage}
-                alt="B2B Marketplace Logo"
-                className="h-12 md:h-48 w-auto"
-              />
-            </div>
-          </Link>
+          <BrandLogo className="flex-shrink-0" />
 
           {/* Search Bar - Desktop */}
           <div className="hidden md:flex flex-1 max-w-3xl">
@@ -245,11 +237,7 @@ export const Header = () => {
 
               {/* Logo */}
               <div className="mb-6">
-                <img
-                  src={logoImage}
-                  alt="B2B Marketplace Logo"
-                  className="h-16 w-auto"
-                />
+                <BrandLogo />
               </div>
 
               {/* Sign In / Dashboard */}

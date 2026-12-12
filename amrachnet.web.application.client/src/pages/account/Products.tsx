@@ -19,12 +19,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ArrowLeft, Plus, Pencil, Trash2, Power } from "lucide-react";
 import ProductForm from "@/components/account/ProductForm";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 import type { Product } from "@/types/product";
 
 export default function Products() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const supplierId = user?.companyId ?? 0;
+
+  // Two different IDs:
+  // - companyId: for the LIST endpoint  (/api/Product/supplier/{companyId})
+  // - userId:    for CREATE/MUTATE      (backend converts userId → companyId)
+  const companyId = user?.companyId ?? 0;
+  const userId = user?.id ?? 0;
 
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -32,9 +38,9 @@ export default function Products() {
   const [deleting, setDeleting] = useState<Product | null>(null);
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["products", supplierId],
-    queryFn: () => productService.listBySupplier(supplierId, true),
-    enabled: supplierId > 0,
+    queryKey: ["products", companyId],
+    queryFn: () => productService.listBySupplier(companyId, true),
+    enabled: companyId > 0,
     retry: false,
   });
 
@@ -42,17 +48,18 @@ export default function Products() {
     mutationFn: (id: number) => productService.remove(id),
     onSuccess: () => {
       toast.success("Product deleted");
-      queryClient.invalidateQueries({ queryKey: ["products", supplierId] });
+      queryClient.invalidateQueries({ queryKey: ["products", companyId] });
       setDeleting(null);
     },
     onError: (err) => toast.error(extractApiError(err)),
   });
 
   const toggleMutation = useMutation({
-    mutationFn: (id: number) => productService.toggleStatus(id),
+    mutationFn: ({ id, isActive }: { id: number; isActive: boolean }) =>
+      productService.toggleStatus(id, isActive),
     onSuccess: () => {
       toast.success("Status updated");
-      queryClient.invalidateQueries({ queryKey: ["products", supplierId] });
+      queryClient.invalidateQueries({ queryKey: ["products", companyId] });
     },
     onError: (err) => toast.error(extractApiError(err)),
   });
@@ -67,7 +74,7 @@ export default function Products() {
   const openCreate = () => { setEditing(null); setFormOpen(true); };
   const openEdit = (p: Product) => { setEditing(p); setFormOpen(true); };
 
-  if (!user?.companyId) {
+  if (!companyId) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <Card className="max-w-md p-6 text-center space-y-3">
@@ -81,7 +88,8 @@ export default function Products() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
-        <div className="container mx-auto px-4 h-16 flex items-center gap-3">
+        <div className="container mx-auto px-4 py-4 flex items-center gap-3">
+          <BrandLogo />
           <Link to="/account">
             <Button variant="ghost" size="sm">
               <ArrowLeft className="h-4 w-4 mr-1" /> Account
@@ -153,7 +161,7 @@ export default function Products() {
                       <div className="flex justify-end gap-1">
                         <Button
                           variant="ghost" size="icon"
-                          onClick={() => toggleMutation.mutate(p.id)}
+                          onClick={() => toggleMutation.mutate({ id: p.id, isActive: !p.isActive })}
                           title="Toggle status"
                         >
                           <Power className="h-4 w-4" />
@@ -183,9 +191,10 @@ export default function Products() {
       </main>
 
       <ProductForm
+        key={editing ? `edit-${editing.id}` : "create"}
         open={formOpen}
         onOpenChange={setFormOpen}
-        supplierId={supplierId}
+        supplierId={userId}
         product={editing}
       />
 

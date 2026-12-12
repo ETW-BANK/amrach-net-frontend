@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate, Link } from "react-router-dom";
 import { LayoutDashboard, Users, BarChart3, Settings, LogOut, ArrowLeft, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 
 const items = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -17,14 +18,14 @@ export default function DashboardLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate("/login", { replace: true });
+    navigate("/", { replace: true });
   };
 
   return (
     <div className="min-h-screen grid grid-cols-[240px_1fr]">
       <aside className="border-r bg-muted/30 p-4 flex flex-col gap-2">
         <div className="px-2 py-2 flex items-center justify-between">
-          <span className="font-semibold text-lg">AmrachNet</span>
+          <BrandLogo />
         </div>
 
         <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground px-2 py-1 rounded-md hover:bg-accent">
