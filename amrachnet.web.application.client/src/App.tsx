@@ -19,6 +19,7 @@ import Settings from "@/components/dashboard/Settings";
 import Account from "@/pages/account/Account";
 import SupplierVerification from "@/components/dashboard/SupplierVerification";
 import SupplierSignUp from "@/pages/auth/SupplierSignUp";
+import Products from "@/pages/account/Products";
 
 const queryClient = new QueryClient();
 
@@ -40,6 +41,7 @@ const App = () => (
             {/* Authenticated (any role) */}
             <Route element={<ProtectedRoute />}>
               <Route path="/account" element={<Account />} />
+              <Route path="/account/products" element={<Products />} />
 
               {/* Admin-only dashboard */}
               <Route element={<RequireRole roles={["Admin"]} />}>
