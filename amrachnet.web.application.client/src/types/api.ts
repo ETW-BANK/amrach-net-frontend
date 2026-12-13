@@ -134,3 +134,42 @@ export interface DashboardStats {
   totalRFQs: number;
   totalQuotes: number;
 }
+
+// ============================================================
+// Generated-type intersections
+// ============================================================
+// OpenAPI underspecifies `id` as optional on DTOs that come from ASP.NET
+// int Ids (no [Required] attribute → swagger emits `id?: number`).
+// The server always returns it, so we intersect with `{ id: number }` to
+// restore non-optionality on the client.
+//
+// When the backend adds [Required] to DTO Ids and regenerates swagger,
+// delete this section and alias directly to `Schemas["XDto"]`.
+
+import type { components } from "./generated";
+
+type Schemas = components["schemas"];
+
+/**
+ * Server-returned user. Same shape as UserDto from /api/Auth/me and
+ * /api/Users, with `id` guaranteed present.
+ */
+export type UserDto = Schemas["UserDto"] & { id: number };
+
+/**
+ * Server-returned product. Use instead of the hand-rolled `Product` in
+ * src/types/product.ts when `id` is passed to a mutation.
+ */
+export type ProductDto = Schemas["ProductDto"] & { id: number };
+
+/**
+ * Server-returned category. Intersected for the same reason.
+ */
+export type CategoryDto = Schemas["CategoryDto"] & { id: number };
+
+/**
+ * Server-returned company. Named `CompanyDtoGenerated` to avoid colliding
+ * with the hand-rolled `CompanyDto` above. Once the hand-rolled version is
+ * retired, rename this to `CompanyDto`.
+ */
+export type CompanyDtoGenerated = Schemas["CompanyDto"] & { id: number };

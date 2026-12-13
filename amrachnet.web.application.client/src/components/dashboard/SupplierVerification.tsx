@@ -1,8 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { AxiosError } from "axios";
 import { apiClient } from "@/api/apiClient";
+import type { UserDto } from "@/types/api";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExternalLink, CheckCircle } from "lucide-react";
@@ -11,29 +20,31 @@ export default function SupplierVerification() {
   const queryClient = useQueryClient();
 
   // 1. Fetch pending suppliers
-  const { data: pendingUsers, isLoading } = useQuery({
+  const { data: pendingUsers, isLoading } = useQuery<UserDto[]>({
     queryKey: ["pending-suppliers"],
     queryFn: async () => {
-      const res = await apiClient.get("/api/Users");
+      const res = await apiClient.get<UserDto[]>("/api/Users");
       // Client-side filter for now: suppliers who are not verified
-      return res.data.filter((u: any) =>
-        u.roles?.includes("Supplier") && !u.isEmailVerified
+      return res.data.filter(
+        (u) => u.roles?.includes("Supplier") && !u.isEmailVerified
       );
     },
   });
 
   // 2. Mutation to approve
   const verifyMutation = useMutation({
-    mutationFn: (userId: number) => apiClient.post(`/api/Users/${userId}/verify-manual`),
+    mutationFn: (userId: number) =>
+      apiClient.post(`/api/Users/${userId}/verify-manual`),
     onSuccess: () => {
       toast.success("Supplier verified!");
-      // Refresh the lists so they disappear from pending and appear in the main Users list
       queryClient.invalidateQueries({ queryKey: ["pending-suppliers"] });
       queryClient.invalidateQueries({ queryKey: ["users"] });
     },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.message || "Failed to verify supplier");
-    }
+    onError: (err: AxiosError<{ message?: string }>) => {
+      toast.error(
+        err.response?.data?.message ?? "Failed to verify supplier"
+      );
+    },
   });
 
   if (isLoading) return <Skeleton className="h-64 w-full" />;
@@ -41,9 +52,12 @@ export default function SupplierVerification() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Manual Supplier Verification</h1>
+        <h1 className="text-2xl font-semibold">
+          Manual Supplier Verification
+        </h1>
         <p className="text-muted-foreground">
-          The eTrade API is currently unavailable. Please verify these suppliers manually using the links below.
+          The eTrade API is currently unavailable. Please verify these suppliers
+          manually using the links below.
         </p>
       </div>
 
@@ -58,18 +72,21 @@ export default function SupplierVerification() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {pendingUsers?.map((user: any) => (
+            {pendingUsers?.map((user) => (
               <TableRow key={user.id}>
                 <TableCell>
-                  <div className="font-medium">{user.firstName} {user.lastName}</div>
+                  <div className="font-medium">
+                    {user.firstName} {user.lastName}
+                  </div>
                 </TableCell>
                 <TableCell>
                   <div className="text-sm">{user.email}</div>
-                  <div className="text-sm text-muted-foreground">{user.phoneNumber}</div>
+                  <div className="text-sm text-muted-foreground">
+                    {user.phoneNumber}
+                  </div>
                 </TableCell>
                 <TableCell>
                   <a
-                    // If it's our test user, use the real TIN. Otherwise, use the companyId.
                     href={
                       user.email === "triangle@test.com"
                         ? "https://etrade.gov.et/business-license-checker?tin=0016746422&licenseNo=14%2F665%2F504821%2F2006"
@@ -96,7 +113,10 @@ export default function SupplierVerification() {
             ))}
             {pendingUsers?.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                <TableCell
+                  colSpan={4}
+                  className="text-center py-8 text-muted-foreground"
+                >
                   No pending suppliers to verify.
                 </TableCell>
               </TableRow>
