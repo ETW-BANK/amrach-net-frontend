@@ -1,4 +1,5 @@
 import { apiClient } from "./apiClient";
+import type { components } from "@/types/generated";
 import type {
   Category,
   CreateProductRequest,
@@ -6,7 +7,12 @@ import type {
   UpdateProductRequest,
 } from "@/types/product";
 
+type ProductDto = components["schemas"]["ProductDto"];
+type ProductSearchQuery = components["schemas"]["ProductSearchQuery"];
+type ProductSearchResultDto = components["schemas"]["ProductSearchResultDto"];
+
 export const productService = {
+  // ---------- Supplier-facing (existing, unchanged) ----------
   async listBySupplier(supplierId: number, includeInactive = true): Promise<Product[]> {
     const { data } = await apiClient.get<{ value: Product[]; Count: number } | Product[]>(
       `/api/Product/supplier/${supplierId}`,
@@ -49,5 +55,36 @@ export const productService = {
     );
     if (Array.isArray(data)) return data;
     return data.value ?? [];
+  },
+
+  // ---------- Buyer-facing (new) ----------
+
+  /** Get all active products across all suppliers. */
+  async getAllActive(): Promise<ProductDto[]> {
+    const { data } = await apiClient.get<ProductDto[]>("/api/Product");
+    return data;
+  },
+
+  /** Get a single product by ID (public detail view). */
+  async getPublicById(id: number): Promise<ProductDto> {
+    const { data } = await apiClient.get<ProductDto>(`/api/Product/${id}`);
+    return data;
+  },
+
+  /** Get all products in a given category. */
+  async getByCategory(categoryId: number): Promise<ProductDto[]> {
+    const { data } = await apiClient.get<ProductDto[]>(
+      `/api/Product/category/${categoryId}`
+    );
+    return data;
+  },
+
+  /** Search products with filters (keyword, category, price range, page). */
+  async search(query: ProductSearchQuery): Promise<ProductSearchResultDto> {
+    const { data } = await apiClient.post<ProductSearchResultDto>(
+      "/api/Product/search",
+      query
+    );
+    return data;
   },
 };

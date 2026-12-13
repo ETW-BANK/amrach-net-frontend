@@ -20,6 +20,8 @@ import Account from "@/pages/account/Account";
 import SupplierVerification from "@/components/dashboard/SupplierVerification";
 import SupplierSignUp from "@/pages/auth/SupplierSignUp";
 import Products from "@/pages/account/Products";
+import ProductList from "./pages/products/ProductList";
+import ProductDetail from "./pages/products/ProductDetail";
 
 const queryClient = new QueryClient();
 
@@ -37,6 +39,8 @@ const App = () => (
             <Route path="/signup" element={<SignUp />} />
             <Route path="/forgot-password" element={<PasswordReset />} />
             <Route path="/signup/supplier" element={<SupplierSignUp />} />
+            <Route path="/products" element={<ProductList />} />
+            <Route path="/products/:id" element={<ProductDetail />} />
 
             {/* Authenticated (any role) */}
             <Route element={<ProtectedRoute />}>
