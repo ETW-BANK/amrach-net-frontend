@@ -34,35 +34,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  useEffect(() => { bootstrap(); }, [bootstrap]);
+  useEffect(() => {
+    bootstrap();
+  }, [bootstrap]);
 
-useEffect(() => {
-  const handleVerify = async () => {
-    if (!tokenStore.get()) {
-      setUser(null);
-      return;
-    }
-    try {
-      // Re-verify token validity before logging out
-      const me = await authService.me();
-      setUser(me);   // Refresh user, stay logged in
-    } catch {
-      // Token is truly invalid
+  useEffect(() => {
+    const handleVerify = async () => {
+      if (!tokenStore.get()) {
+        setUser(null);
+        return;
+      }
+      try {
+        // Re-verify token validity before logging out
+        const me = await authService.me();
+        setUser(me); // Refresh user, stay logged in
+      } catch {
+        // Token is truly invalid
+        tokenStore.clear();
+        setUser(null);
+      }
+    };
+
+    window.addEventListener("auth:verify", handleVerify);
+    return () => window.removeEventListener("auth:verify", handleVerify);
+  }, []);
+
+  // NEW: hard logout when the refresh interceptor gives up.
+  // Fired by apiClient.ts after a failed refresh-token exchange.
+  useEffect(() => {
+    const handleLogout = () => {
       tokenStore.clear();
       setUser(null);
-    }
-  };
+    };
 
-  window.addEventListener("auth:verify", handleVerify);
-  return () => window.removeEventListener("auth:verify", handleVerify);
-}, []);
+    window.addEventListener("auth:logout", handleLogout);
+    return () => window.removeEventListener("auth:logout", handleLogout);
+  }, []);
 
- const login = useCallback(async (req: LoginRequest): Promise<AuthUser> => {
-  const { user } = await authService.login(req);
-  const resolved = user ?? (await authService.me());
-  setUser(resolved);
-  return resolved;
-}, []);
+  const login = useCallback(async (req: LoginRequest): Promise<AuthUser> => {
+    const { user } = await authService.login(req);
+    const resolved = user ?? (await authService.me());
+    setUser(resolved);
+    return resolved;
+  }, []);
 
   const logout = useCallback(() => {
     authService.logout();
