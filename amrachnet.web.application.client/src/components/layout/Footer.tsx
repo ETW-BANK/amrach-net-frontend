@@ -1,36 +1,27 @@
 import { Facebook, Twitter, Linkedin, Youtube, Instagram, ChevronDown } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
-const footerLinks = {
-  "Get to Know Us": [
-    "About B2B Marketplace",
-    "Corporate Responsibility",
-    "News Center",
-    "Careers",
+const footerLinks: Record<string, Array<{ label: string; to: string }>> = {
+  "Marketplace": [
+    { label: "Browse Products", to: "/products" },
+    { label: "Become a Supplier", to: "/signup/supplier" },
+    { label: "Create an Account", to: "/signup" },
   ],
-  "Source on Our Platform": [
-    "Request for Quotation",
-    "Membership Program",
-    "Logistics Service",
-    "Trade Assurance",
+  "Account": [
+    { label: "Sign In", to: "/login" },
+    { label: "My Account", to: "/account" },
+    { label: "My Products", to: "/account/products" },
   ],
-  "Sell on Our Platform": [
-    "Start Selling",
-    "Seller Central",
-    "Become a Verified Supplier",
-    "Partnerships",
+  "Support": [
+    { label: "Contact Us", to: "/" },
+    { label: "Help Center", to: "/" },
+    { label: "Report an Issue", to: "/" },
   ],
-  "Trade Services": [
-    "Trade Assurance",
-    "Business Identity",
-    "Logistics",
-    "Inspection Service",
-  ],
-  "Help": [
-    "Help Center",
-    "Get the App",
-    "Chat with Us",
-    "Report Abuse",
+  "Company": [
+    { label: "About Us", to: "/" },
+    { label: "Careers", to: "/" },
+    { label: "Privacy Policy", to: "/" },
   ],
 };
 
@@ -45,22 +36,21 @@ export const Footer = () => {
 
   return (
     <footer className="bg-foreground text-secondary">
-      {/* Main Footer */}
       <div className="container mx-auto px-4 py-8 md:py-12">
         {/* Desktop Grid */}
-        <div className="hidden md:grid grid-cols-2 md:grid-cols-5 gap-8">
+        <div className="hidden md:grid grid-cols-2 md:grid-cols-4 gap-8">
           {Object.entries(footerLinks).map(([title, links]) => (
             <div key={title}>
               <h3 className="font-semibold text-card mb-4">{title}</h3>
               <ul className="space-y-2">
                 {links.map((link) => (
-                  <li key={link}>
-                    <a
-                      href="#"
+                  <li key={link.label}>
+                    <Link
+                      to={link.to}
                       className="text-sm text-muted-foreground hover:text-card transition-colors"
                     >
-                      {link}
-                    </a>
+                      {link.label}
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -86,13 +76,13 @@ export const Footer = () => {
               {openSections.includes(title) && (
                 <ul className="space-y-2 pb-3">
                   {links.map((link) => (
-                    <li key={link}>
-                      <a
-                        href="#"
+                    <li key={link.label}>
+                      <Link
+                        to={link.to}
                         className="text-sm text-muted-foreground hover:text-card transition-colors block py-1"
                       >
-                        {link}
-                      </a>
+                        {link.label}
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -101,32 +91,40 @@ export const Footer = () => {
           ))}
         </div>
 
-        {/* App & Social */}
+        {/* Social */}
         <div className="mt-8 md:mt-12 pt-6 md:pt-8 border-t border-muted-foreground/20">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-            <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
+            <div className="flex flex-col md:flex-row items-center gap-4">
               <span className="text-sm text-muted-foreground">Follow us:</span>
               <div className="flex items-center gap-3">
                 {[Facebook, Twitter, Linkedin, Youtube, Instagram].map((Icon, i) => (
-                  <a
+                  <button
                     key={i}
-                    href="#"
                     className="text-muted-foreground hover:text-card transition-colors"
                     aria-label={`Social media link ${i + 1}`}
+                    title="Social profiles coming soon"
                   >
                     <Icon className="h-5 w-5" />
-                  </a>
+                  </button>
                 ))}
               </div>
             </div>
-            <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
-              <span className="text-sm text-muted-foreground">Download App:</span>
+            <div className="flex flex-col md:flex-row items-center gap-4">
+              <span className="text-sm text-muted-foreground">Mobile App:</span>
               <div className="flex items-center gap-2">
-                <button className="bg-card/10 hover:bg-card/20 text-card px-3 md:px-4 py-2 rounded-md text-xs md:text-sm transition-colors">
-                  App Store
+                <button
+                  disabled
+                  className="bg-card/5 text-muted-foreground px-3 md:px-4 py-2 rounded-md text-xs md:text-sm cursor-not-allowed"
+                  title="Coming soon"
+                >
+                  App Store (soon)
                 </button>
-                <button className="bg-card/10 hover:bg-card/20 text-card px-3 md:px-4 py-2 rounded-md text-xs md:text-sm transition-colors">
-                  Google Play
+                <button
+                  disabled
+                  className="bg-card/5 text-muted-foreground px-3 md:px-4 py-2 rounded-md text-xs md:text-sm cursor-not-allowed"
+                  title="Coming soon"
+                >
+                  Google Play (soon)
                 </button>
               </div>
             </div>
@@ -134,19 +132,17 @@ export const Footer = () => {
         </div>
       </div>
 
-      {/* Bottom Bar */}
       <div className="border-t border-muted-foreground/20">
         <div className="container mx-auto px-4 py-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
             <div className="flex flex-col md:flex-row items-center gap-2 md:gap-4 text-center md:text-left">
-              <span>© 2024 B2B Marketplace. All rights reserved.</span>
+              <span>© 2026 Amrach. All rights reserved.</span>
               <div className="flex items-center gap-3 md:gap-4">
-                <a href="#" className="hover:text-card">Privacy Policy</a>
-                <a href="#" className="hover:text-card">Terms of Use</a>
-                <a href="#" className="hover:text-card">Legal Notice</a>
+                <Link to="/" className="hover:text-card">Privacy Policy</Link>
+                <Link to="/" className="hover:text-card">Terms of Use</Link>
+                <Link to="/" className="hover:text-card">Legal Notice</Link>
               </div>
             </div>
-           
           </div>
         </div>
       </div>

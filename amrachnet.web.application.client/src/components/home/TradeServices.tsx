@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Shield, Truck, CreditCard, FileCheck, Clock, Headphones } from "lucide-react";
 
 const services = [
@@ -43,7 +44,6 @@ export const TradeServices = () => {
   return (
     <section className="py-16 bg-gradient-to-br from-primary/5 via-background to-accent/5">
       <div className="container mx-auto px-4">
-        {/* Section Header */}
         <div className="text-center mb-12">
           <h2 className="text-3xl font-bold text-foreground mb-4">
             Trade with Confidence
@@ -54,19 +54,18 @@ export const TradeServices = () => {
           </p>
         </div>
 
-        {/* Services Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {services.map((service) => (
             <div
               key={service.title}
-              className="bg-card rounded-xl p-6 shadow-card hover:shadow-card-hover transition-all duration-300 group cursor-pointer"
+              className="bg-card rounded-xl p-6 shadow-card hover:shadow-card-hover transition-all duration-300 group"
             >
               <div
                 className={`w-14 h-14 rounded-xl ${service.color} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300`}
               >
                 <service.icon className="h-7 w-7" />
               </div>
-              <h3 className="text-lg font-semibold text-foreground mb-2 group-hover:text-primary transition-colors">
+              <h3 className="text-lg font-semibold text-foreground mb-2">
                 {service.title}
               </h3>
               <p className="text-muted-foreground text-sm leading-relaxed">
@@ -76,7 +75,6 @@ export const TradeServices = () => {
           ))}
         </div>
 
-        {/* CTA Banner */}
         <div className="mt-12 bg-gradient-hero rounded-2xl p-8 md:p-12 text-center">
           <h3 className="text-2xl md:text-3xl font-bold text-primary-foreground mb-4">
             Ready to Start Sourcing?
@@ -86,12 +84,16 @@ export const TradeServices = () => {
             Get started with a free account today.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <button className="bg-card text-foreground hover:bg-card/90 px-8 py-3 rounded-lg font-semibold transition-colors">
-              Join Free Now
-            </button>
-            <button className="bg-primary-foreground/10 border border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/20 px-8 py-3 rounded-lg font-semibold transition-colors">
-              Learn More
-            </button>
+            <Link to="/signup">
+              <button className="w-full bg-card text-foreground hover:bg-card/90 px-8 py-3 rounded-lg font-semibold transition-colors">
+                Join Free Now
+              </button>
+            </Link>
+            <Link to="/products">
+              <button className="w-full bg-primary-foreground/10 border border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/20 px-8 py-3 rounded-lg font-semibold transition-colors">
+                Browse Products
+              </button>
+            </Link>
           </div>
         </div>
       </div>

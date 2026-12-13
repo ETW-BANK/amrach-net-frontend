@@ -1,18 +1,32 @@
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Shield, Truck, CreditCard, Headphones } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { productService } from "@/api/productService";
+import type { Category } from "@/types/product";
 
-const categories = [
-  { name: "Consumer Electronics", icon: "📱" },
-  { name: "Apparel & Accessories", icon: "👕" },
-  { name: "Home & Garden", icon: "🏠" },
-  { name: "Sports & Entertainment", icon: "⚽" },
-  { name: "Automobiles", icon: "🚗" },
-  { name: "Machinery", icon: "⚙️" },
-  { name: "Beauty & Health", icon: "💄" },
-  { name: "Packaging", icon: "📦" },
-];
+const iconFor = (name: string): string => {
+  const n = name.toLowerCase();
+  if (n.includes("electronic")) return "📱";
+  if (n.includes("apparel") || n.includes("fashion")) return "👕";
+  if (n.includes("home") || n.includes("garden")) return "🏠";
+  if (n.includes("sport")) return "⚽";
+  if (n.includes("auto")) return "🚗";
+  if (n.includes("machine") || n.includes("industrial")) return "⚙️";
+  if (n.includes("beauty") || n.includes("health")) return "💄";
+  if (n.includes("packag")) return "📦";
+  return "🏷️";
+};
 
 export const HeroSection = () => {
+  const { data: categories } = useQuery<Category[]>({
+    queryKey: ["categories"],
+    queryFn: () => productService.listCategories(),
+    staleTime: 5 * 60_000,
+  });
+
+  const topCategories = (categories ?? []).slice(0, 8);
+
   return (
     <section className="bg-gradient-to-br from-secondary via-background to-secondary">
       <div className="container mx-auto px-4 py-8">
@@ -24,19 +38,34 @@ export const HeroSection = () => {
                 <h3 className="font-semibold">Categories</h3>
               </div>
               <div className="p-2">
-                {categories.map((cat) => (
-                  <a
-                    key={cat.name}
-                    href="#"
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-muted transition-colors group"
-                  >
-                    <span className="text-xl">{cat.icon}</span>
-                    <span className="text-sm text-foreground group-hover:text-primary transition-colors">
-                      {cat.name}
-                    </span>
-                    <ArrowRight className="h-4 w-4 ml-auto text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                  </a>
-                ))}
+                {topCategories.length === 0 ? (
+                  <p className="px-3 py-2 text-sm text-muted-foreground">
+                    Loading categories…
+                  </p>
+                ) : (
+                  topCategories.map((cat) => (
+                    <Link
+                      key={cat.id}
+                      to={`/products?category=${cat.id}`}
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-muted transition-colors group"
+                    >
+                      <span className="text-xl">{iconFor(cat.name)}</span>
+                      <span className="text-sm text-foreground group-hover:text-primary transition-colors">
+                        {cat.name}
+                      </span>
+                      <ArrowRight className="h-4 w-4 ml-auto text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </Link>
+                  ))
+                )}
+                <Link
+                  to="/products"
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-muted transition-colors group"
+                >
+                  <span className="text-xl">📋</span>
+                  <span className="text-sm text-primary font-medium group-hover:underline">
+                    View all products
+                  </span>
+                </Link>
               </div>
             </div>
           </div>
@@ -62,13 +91,21 @@ export const HeroSection = () => {
                   Get competitive prices on bulk orders.
                 </p>
                 <div className="flex gap-4">
-                  <Button variant="secondary" size="lg">
-                    Start Sourcing
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                  <Button variant="outline" size="lg" className="bg-primary-foreground/10 border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/20">
-                    View Suppliers
-                  </Button>
+                  <Link to="/products">
+                    <Button variant="secondary" size="lg">
+                      Start Sourcing
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                  <Link to="/products">
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      className="bg-primary-foreground/10 border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/20"
+                    >
+                      Browse Products
+                    </Button>
+                  </Link>
                 </div>
               </div>
             </div>
@@ -96,7 +133,6 @@ export const HeroSection = () => {
 
           {/* Right Sidebar */}
           <div className="col-span-12 lg:col-span-3 space-y-4">
-            {/* Sign In Card */}
             <div className="bg-card rounded-lg shadow-card p-4">
               <h4 className="font-semibold text-foreground mb-3">Sign in to access</h4>
               <ul className="space-y-2 text-sm text-muted-foreground mb-4">
@@ -110,31 +146,36 @@ export const HeroSection = () => {
                   <span className="text-success">✓</span> Exclusive deals
                 </li>
               </ul>
-              <Button variant="hero" className="w-full">
-                Sign In
-              </Button>
+              <Link to="/login">
+                <Button variant="hero" className="w-full">
+                  Sign In
+                </Button>
+              </Link>
               <p className="text-center text-xs text-muted-foreground mt-3">
-                New user? <a href="#" className="text-primary hover:underline">Join free</a>
+                New user?{" "}
+                <Link to="/signup" className="text-primary hover:underline">
+                  Join free
+                </Link>
               </p>
             </div>
 
-            {/* Quick RFQ */}
             <div className="bg-gradient-to-br from-primary/10 to-accent/5 rounded-lg p-4 border border-primary/20">
               <h4 className="font-semibold text-foreground mb-2">Get Quotes Fast</h4>
               <p className="text-sm text-muted-foreground mb-3">
-                Submit a request and get quotes from suppliers
+                Sign up to submit an RFQ and receive quotes from suppliers
               </p>
-              <Button variant="default" size="sm" className="w-full">
-                Request for Quotation
-              </Button>
+              <Link to="/signup">
+                <Button variant="default" size="sm" className="w-full">
+                  Request for Quotation
+                </Button>
+              </Link>
             </div>
 
-            {/* Promo Banner */}
-            <div className="relative h-32 rounded-lg overflow-hidden">
+            <Link to="/signup" className="block relative h-32 rounded-lg overflow-hidden group">
               <img
                 src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=150&fit=crop"
                 alt="Promo"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-foreground/80 to-transparent flex items-center p-4">
                 <div>
@@ -143,7 +184,7 @@ export const HeroSection = () => {
                   <p className="text-xs text-primary-foreground/80">Up to 70% OFF</p>
                 </div>
               </div>
-            </div>
+            </Link>
           </div>
         </div>
       </div>

@@ -1,32 +1,35 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Search, ShoppingCart, User, ChevronDown, Menu, Globe, MessageCircle, Heart, X, LayoutDashboard, LogOut } from "lucide-react";
+import { useState, FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Search, ShoppingCart, User, ChevronDown, Menu, Globe, X, LayoutDashboard, LogOut, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
 import { BrandLogo } from "@/components/layout/BrandLogo";
-
-const categories = [
-  "All Categories",
-  "Consumer Electronics",
-  "Apparel & Accessories",
-  "Home & Garden",
-  "Sports & Entertainment",
-  "Automobiles & Motorcycles",
-  "Machinery",
-  "Beauty & Health",
-];
+import { productService } from "@/api/productService";
+import { hasRole } from "@/lib/roles";
+import type { Category } from "@/types/product";
 
 export const Header = () => {
-  const [selectedCategory, setSelectedCategory] = useState("All Categories");
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
-  const { isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
+
+  const { data: categories } = useQuery<Category[]>({
+    queryKey: ["categories"],
+    queryFn: () => productService.listCategories(),
+    staleTime: 5 * 60_000,
+  });
+
+  const isAdmin = hasRole(user, "Admin");
+  const accountRoute = isAdmin ? "/dashboard" : "/account";
 
   const handleAuthClick = () => {
     if (isAuthenticated) {
-      navigate("/dashboard");
+      navigate(accountRoute);
     } else {
       navigate("/login");
     }
@@ -39,31 +42,37 @@ export const Header = () => {
     navigate("/");
   };
 
+  const handleSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set("search", searchQuery.trim());
+    if (selectedCategory) params.set("category", String(selectedCategory.id));
+    navigate(`/products${params.toString() ? `?${params.toString()}` : ""}`);
+  };
+
   return (
     <header className="sticky top-0 z-50 bg-card shadow-card">
-      {/* Top Bar - Hidden on mobile */}
+      {/* Top Bar */}
       <div className="border-b border-border hidden md:block">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-10 text-sm">
             <div className="flex items-center gap-6">
-              <a href="#" className="text-muted-foreground hover:text-primary transition-colors">
-                Buyer Central
-              </a>
-              <a href="#" className="text-muted-foreground hover:text-primary transition-colors">
-                Sell on Marketplace
-              </a>
-              <a href="#" className="text-muted-foreground hover:text-primary transition-colors">
+              <Link to="/products" className="text-muted-foreground hover:text-primary transition-colors">
+                Browse Products
+              </Link>
+              <Link to="/signup/supplier" className="text-muted-foreground hover:text-primary transition-colors">
+                Become a Supplier
+              </Link>
+              <Link to="/" className="text-muted-foreground hover:text-primary transition-colors">
                 Help
-              </a>
+              </Link>
             </div>
             <div className="flex items-center gap-4">
               <button className="flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors">
                 <Globe className="h-4 w-4" />
                 <span>English-USD</span>
               </button>
-              <a href="#" className="text-muted-foreground hover:text-primary transition-colors">
-                Ship to: United States
-              </a>
+              <span className="text-muted-foreground">Ship to: Ethiopia</span>
             </div>
           </div>
         </div>
@@ -72,7 +81,6 @@ export const Header = () => {
       {/* Main Header */}
       <div className="container mx-auto px-4 py-4">
         <div className="flex items-center gap-2 md:gap-8">
-          {/* Mobile Menu Button */}
           <button
             className="md:hidden p-2"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -80,77 +88,81 @@ export const Header = () => {
             <Menu className="h-6 w-6" />
           </button>
 
-          {/* Logo */}
           <BrandLogo className="flex-shrink-0" />
 
           {/* Search Bar - Desktop */}
-          <div className="hidden md:flex flex-1 max-w-3xl">
+          <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-3xl">
             <div className="flex w-full">
-              {/* Category Dropdown */}
               <div className="relative">
                 <button
+                  type="button"
                   className="flex items-center gap-2 h-11 px-4 bg-secondary border border-r-0 border-input rounded-l-md hover:bg-muted transition-colors"
                   onClick={() => setIsMenuOpen(!isMenuOpen)}
                 >
-                  <span className="text-sm whitespace-nowrap">{selectedCategory}</span>
+                  <span className="text-sm whitespace-nowrap">
+                    {selectedCategory?.name ?? "All Categories"}
+                  </span>
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
                 </button>
                 {isMenuOpen && (
-                  <div className="absolute top-full left-0 w-64 bg-card border border-border rounded-md shadow-lg mt-1 py-2 z-50">
-                    {categories.map((cat) => (
+                  <div className="absolute top-full left-0 w-64 bg-card border border-border rounded-md shadow-lg mt-1 py-2 z-50 max-h-96 overflow-y-auto">
+                    <button
+                      type="button"
+                      className="w-full text-left px-4 py-2 text-sm hover:bg-muted hover:text-primary transition-colors"
+                      onClick={() => {
+                        setSelectedCategory(null);
+                        setIsMenuOpen(false);
+                      }}
+                    >
+                      All Categories
+                    </button>
+                    {(categories ?? []).map((cat) => (
                       <button
-                        key={cat}
+                        type="button"
+                        key={cat.id}
                         className="w-full text-left px-4 py-2 text-sm hover:bg-muted hover:text-primary transition-colors"
                         onClick={() => {
                           setSelectedCategory(cat);
                           setIsMenuOpen(false);
                         }}
                       >
-                        {cat}
+                        {cat.name}
                       </button>
                     ))}
                   </div>
                 )}
               </div>
 
-              {/* Search Input */}
               <Input
                 type="text"
                 placeholder="Search products, suppliers, or categories..."
                 className="h-11 rounded-none border-input focus-visible:ring-primary"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
               />
 
-              {/* Search Button */}
-              <Button variant="search" size="lg" className="h-11">
+              <Button type="submit" variant="search" size="lg" className="h-11">
                 <Search className="h-5 w-5" />
                 <span className="hidden sm:inline">Search</span>
               </Button>
             </div>
-          </div>
+          </form>
 
           {/* Right Actions - Desktop */}
           <div className="hidden md:flex items-center gap-6">
-            <button className="flex flex-col items-center text-muted-foreground hover:text-primary transition-colors">
-              <MessageCircle className="h-6 w-6" />
-              <span className="text-xs mt-1">Messages</span>
-            </button>
-            <button className="flex flex-col items-center text-muted-foreground hover:text-primary transition-colors">
-              <Heart className="h-6 w-6" />
-              <span className="text-xs mt-1">Favorites</span>
-            </button>
-            <button className="flex flex-col items-center text-muted-foreground hover:text-primary transition-colors relative">
+            <Link
+              to="/products"
+              className="flex flex-col items-center text-muted-foreground hover:text-primary transition-colors relative"
+            >
               <ShoppingCart className="h-6 w-6" />
               <span className="text-xs mt-1">Cart</span>
-              <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs rounded-full h-5 w-5 flex items-center justify-center">
-                3
-              </span>
-            </button>
+            </Link>
 
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
-                <Button variant="hero" size="default" onClick={() => navigate("/dashboard")}>
+                <Button variant="hero" size="default" onClick={() => navigate(accountRoute)}>
                   <LayoutDashboard className="h-4 w-4" />
-                  Dashboard
+                  {isAdmin ? "Dashboard" : "Account"}
                 </Button>
                 <Button variant="outline" size="default" onClick={handleLogout}>
                   <LogOut className="h-4 w-4" />
@@ -165,14 +177,11 @@ export const Header = () => {
             )}
           </div>
 
-          {/* Mobile Actions - Simplified */}
+          {/* Mobile Actions */}
           <div className="flex md:hidden items-center gap-3 ml-auto">
-            <button className="relative">
+            <Link to="/products" className="relative">
               <ShoppingCart className="h-6 w-6" />
-              <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs rounded-full h-4 w-4 flex items-center justify-center text-[10px]">
-                3
-              </span>
-            </button>
+            </Link>
             <Button variant="hero" size="sm" onClick={handleAuthClick}>
               <User className="h-4 w-4" />
             </Button>
@@ -180,36 +189,41 @@ export const Header = () => {
         </div>
 
         {/* Mobile Search Bar */}
-        <div className="md:hidden mt-3">
+        <form onSubmit={handleSearch} className="md:hidden mt-3">
           <div className="flex">
             <Input
               type="text"
               placeholder="Search..."
               className="h-10 rounded-l-md border-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
             />
-            <Button variant="search" size="default" className="h-10 rounded-r-md rounded-l-none">
+            <Button type="submit" variant="search" size="default" className="h-10 rounded-r-md rounded-l-none">
               <Search className="h-5 w-5" />
             </Button>
           </div>
-        </div>
+        </form>
       </div>
 
       {/* Category Navigation - Desktop */}
       <div className="border-t border-border bg-card hidden md:block">
         <div className="container mx-auto px-4">
           <div className="flex items-center gap-8 h-12 overflow-x-auto">
-            <button className="flex items-center gap-2 text-sm font-medium text-foreground hover:text-primary transition-colors whitespace-nowrap">
-              <Menu className="h-4 w-4" />
-              All Categories
-            </button>
-            {["Hot Deals", "Top Ranking", "New Arrivals", "Trade Assurance", "Ready to Ship", "Logistics"].map((item) => (
-              <a
-                key={item}
-                href="#"
+            <Link
+              to="/products"
+              className="flex items-center gap-2 text-sm font-medium text-foreground hover:text-primary transition-colors whitespace-nowrap"
+            >
+              <Home className="h-4 w-4" />
+              All Products
+            </Link>
+            {(categories ?? []).slice(0, 8).map((cat) => (
+              <Link
+                key={cat.id}
+                to={`/products?category=${cat.id}`}
                 className="text-sm text-muted-foreground hover:text-primary transition-colors whitespace-nowrap"
               >
-                {item}
-              </a>
+                {cat.name}
+              </Link>
             ))}
           </div>
         </div>
@@ -218,16 +232,12 @@ export const Header = () => {
       {/* Mobile Menu Drawer */}
       {isMobileMenuOpen && (
         <>
-          {/* Overlay */}
           <div
             className="fixed inset-0 bg-black/50 z-40 md:hidden"
             onClick={() => setIsMobileMenuOpen(false)}
           />
-
-          {/* Drawer */}
           <div className="fixed left-0 top-0 bottom-0 w-80 bg-card z-50 shadow-xl md:hidden overflow-y-auto">
             <div className="p-4">
-              {/* Close Button */}
               <button
                 className="absolute top-4 right-4"
                 onClick={() => setIsMobileMenuOpen(false)}
@@ -235,17 +245,15 @@ export const Header = () => {
                 <X className="h-6 w-6" />
               </button>
 
-              {/* Logo */}
               <div className="mb-6">
                 <BrandLogo />
               </div>
 
-              {/* Sign In / Dashboard */}
               {isAuthenticated ? (
                 <div className="space-y-2 mb-6">
-                  <Button variant="hero" className="w-full" onClick={() => { navigate("/dashboard"); setIsMobileMenuOpen(false); }}>
+                  <Button variant="hero" className="w-full" onClick={() => { navigate(accountRoute); setIsMobileMenuOpen(false); }}>
                     <LayoutDashboard className="h-4 w-4 mr-2" />
-                    Dashboard
+                    {isAdmin ? "Dashboard" : "My Account"}
                   </Button>
                   <Button variant="outline" className="w-full" onClick={handleLogout}>
                     <LogOut className="h-4 w-4 mr-2" />
@@ -259,48 +267,37 @@ export const Header = () => {
                 </Button>
               )}
 
-              {/* Navigation Links */}
               <nav className="space-y-4">
                 <div className="border-b border-border pb-4">
-                  <h3 className="font-semibold mb-2">Quick Links</h3>
-                  <a href="#" className="block py-2 text-muted-foreground hover:text-primary transition-colors">
-                    Buyer Central
-                  </a>
-                  <a href="#" className="block py-2 text-muted-foreground hover:text-primary transition-colors">
-                    Sell on Marketplace
-                  </a>
-                  <a href="#" className="block py-2 text-muted-foreground hover:text-primary transition-colors">
-                    Help
-                  </a>
+                  <h3 className="font-semibold mb-2">Browse</h3>
+                  <Link
+                    to="/products"
+                    className="block py-2 text-muted-foreground hover:text-primary transition-colors"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    All Products
+                  </Link>
+                  <Link
+                    to="/signup/supplier"
+                    className="block py-2 text-muted-foreground hover:text-primary transition-colors"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    Become a Supplier
+                  </Link>
                 </div>
 
                 <div className="border-b border-border pb-4">
                   <h3 className="font-semibold mb-2">Categories</h3>
-                  {["Hot Deals", "Top Ranking", "New Arrivals", "Trade Assurance", "Ready to Ship", "Logistics"].map((item) => (
-                    <a
-                      key={item}
-                      href="#"
+                  {(categories ?? []).slice(0, 8).map((cat) => (
+                    <Link
+                      key={cat.id}
+                      to={`/products?category=${cat.id}`}
                       className="block py-2 text-muted-foreground hover:text-primary transition-colors"
+                      onClick={() => setIsMobileMenuOpen(false)}
                     >
-                      {item}
-                    </a>
+                      {cat.name}
+                    </Link>
                   ))}
-                </div>
-
-                <div className="border-b border-border pb-4">
-                  <h3 className="font-semibold mb-2">My Account</h3>
-                  <button className="flex items-center gap-2 py-2 w-full text-left text-muted-foreground hover:text-primary transition-colors">
-                    <MessageCircle className="h-5 w-5" />
-                    Messages
-                  </button>
-                  <button className="flex items-center gap-2 py-2 w-full text-left text-muted-foreground hover:text-primary transition-colors">
-                    <Heart className="h-5 w-5" />
-                    Favorites
-                  </button>
-                  <button className="flex items-center gap-2 py-2 w-full text-left text-muted-foreground hover:text-primary transition-colors">
-                    <ShoppingCart className="h-5 w-5" />
-                    Cart (3)
-                  </button>
                 </div>
 
                 <div>
@@ -308,9 +305,9 @@ export const Header = () => {
                     <Globe className="h-5 w-5" />
                     English-USD
                   </button>
-                  <a href="#" className="block py-2 text-muted-foreground hover:text-primary transition-colors">
-                    Ship to: United States
-                  </a>
+                  <span className="block py-2 text-muted-foreground text-sm">
+                    Ship to: Ethiopia
+                  </span>
                 </div>
               </nav>
             </div>
