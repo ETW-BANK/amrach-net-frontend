@@ -197,6 +197,7 @@ export default function Products() {
         onOpenChange={setFormOpen}
         supplierId={companyId}
         product={editing}
+        existingProducts={products}
       />
 
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>

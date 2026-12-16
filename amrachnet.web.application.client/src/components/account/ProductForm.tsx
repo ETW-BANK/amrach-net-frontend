@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+﻿import { useState, useEffect } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { productService } from "@/api/productService";
+import { uploadService } from "@/api/uploadService";
 import { extractApiError } from "@/api/apiClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Plus, Trash2, Image as ImageIcon } from "lucide-react";
+import { Plus, Trash2, Image as ImageIcon, Loader2, Upload } from "lucide-react";
 import type { Product } from "@/types/product";
 
 const UNITS = ["piece", "kg", "liter", "meter", "box", "pack", "set"];
@@ -33,7 +34,7 @@ const variantSchema = z.object({
 });
 
 const imageSchema = z.object({
-  imageUrl: z.string().url("Must be a valid URL"),
+  imageUrl: z.string().min(1, "Upload an image"),
   isPrimary: z.boolean(),
 });
 
@@ -55,12 +56,20 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   supplierId: number;
   product?: Product | null;
+  existingProducts?: Product[];
 }
 
-export default function ProductForm({ open, onOpenChange, supplierId, product }: Props) {
+export default function ProductForm({
+  open,
+  onOpenChange,
+  supplierId,
+  product,
+  existingProducts,
+}: Props) {
   const queryClient = useQueryClient();
   const isEdit = !!product;
-  const [showCreateSuccess, setShowCreateSuccess] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
 
   const categories = useQuery({
     queryKey: ["categories"],
@@ -105,17 +114,37 @@ export default function ProductForm({ open, onOpenChange, supplierId, product }:
         },
   });
 
-  // Reset when product/open changes
   useEffect(() => {
     if (!open) return;
-    // Optionally re-init form for edit → handled by form `defaultValues` in key
   }, [open]);
 
   const variantsArray = useFieldArray({ control, name: "variants" });
   const imagesArray = useFieldArray({ control, name: "images" });
 
+  const findDuplicateName = (name: string): Product | undefined => {
+    if (!existingProducts) return undefined;
+    const normalized = name.trim().toLowerCase();
+    return existingProducts.find(
+      (p) =>
+        p.id !== product?.id &&
+        p.name.trim().toLowerCase() === normalized
+    );
+  };
+
   const mutation = useMutation({
     mutationFn: async (v: FormValues) => {
+      const duplicate = findDuplicateName(v.name);
+      if (duplicate) {
+        const proceed = window.confirm(
+          `You already have a product named "${duplicate.name}".\n\n` +
+            `Products with the same name are allowed as long as variants differ.\n\n` +
+            `Continue creating "${v.name}"?`
+        );
+        if (!proceed) {
+          throw new Error("__ABORTED__");
+        }
+      }
+
       const payload = {
         name: v.name,
         description: v.description,
@@ -128,7 +157,7 @@ export default function ProductForm({ open, onOpenChange, supplierId, product }:
         variants: v.variants.map((vr) => ({
           variantName: vr.variantName,
           specificationsJson: vr.specificationsJson || null,
-          price: vr.price,
+          price: Number(vr.price),
           discountedPrice:
             typeof vr.discountedPrice === "number" ? vr.discountedPrice : null,
           currency: vr.currency,
@@ -144,19 +173,38 @@ export default function ProductForm({ open, onOpenChange, supplierId, product }:
         ? productService.update(product!.id, payload)
         : productService.create(payload);
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["products"] });
+    onSuccess: () => {
+      toast.success(isEdit ? "Product updated" : "Product created");
+      queryClient.invalidateQueries({ queryKey: ["products"] });
       reset();
-      if (isEdit) {
-        toast.success("Product updated");
-        onOpenChange(false);
-      } else {
-        toast.success("Product created");
-        setShowCreateSuccess(true);
-      }
+      setShowSuccess(true);
     },
-    onError: (err) => toast.error(extractApiError(err)),
+    onError: (err) => {
+      if (err instanceof Error && err.message === "__ABORTED__") {
+        return;
+      }
+      toast.error(extractApiError(err));
+    },
   });
+
+  const handleImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    idx: number
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingIdx(idx);
+    try {
+      const { url } = await uploadService.uploadImage(file);
+      setValue(`images.${idx}.imageUrl`, url, { shouldValidate: true });
+      toast.success("Image uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploadingIdx(null);
+      e.target.value = "";
+    }
+  };
 
   const unit = watch("unitOfMeasure");
   const categoryId = watch("categoryId");
@@ -164,204 +212,356 @@ export default function ProductForm({ open, onOpenChange, supplierId, product }:
   return (
     <Dialog
       open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) setShowCreateSuccess(false);
-        onOpenChange(nextOpen);
+      onOpenChange={(o) => {
+        onOpenChange(o);
+        if (!o) setShowSuccess(false);
       }}
     >
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        {showCreateSuccess && (
+        {showSuccess ? (
           <>
             <DialogHeader>
-              <DialogTitle>Product added</DialogTitle>
+              <DialogTitle>Success!</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <p className="text-center text-muted-foreground">
-                Your product was added. Would you like to add another?
+                {isEdit
+                  ? "Product updated successfully."
+                  : "Product created successfully."}
               </p>
               <div className="flex flex-col gap-2">
+                {!isEdit && (
+                  <Button onClick={() => setShowSuccess(false)}>
+                    <Plus className="h-4 w-4 mr-2" /> Add another product
+                  </Button>
+                )}
                 <Button
-                  type="button"
-                  onClick={() => {
-                    reset();
-                    setShowCreateSuccess(false);
-                  }}
-                >
-                  <Plus className="h-4 w-4 mr-2" /> Add another product
-                </Button>
-                <Button
-                  type="button"
                   variant="outline"
                   onClick={() => {
-                    setShowCreateSuccess(false);
+                    setShowSuccess(false);
                     onOpenChange(false);
                   }}
                 >
-                  Done — view products
+                  {isEdit ? "Close" : "Done — view products"}
                 </Button>
               </div>
             </div>
           </>
-        )}
-        <DialogHeader className={showCreateSuccess ? "hidden" : undefined}>
-          <DialogTitle>{isEdit ? "Edit product" : "Add product"}</DialogTitle>
-        </DialogHeader>
-        <form
-          onSubmit={handleSubmit((v) => mutation.mutate(v))}
-          className={`space-y-4${showCreateSuccess ? " hidden" : ""}`}
-        >
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Name" error={errors.name?.message}>
-              <Input {...register("name")} placeholder="Cotton T-Shirt" />
-            </Field>
-            <Field label="Category" error={errors.categoryId?.message}>
-              <Select
-                value={categoryId ?? ""}
-                onValueChange={(v) => setValue("categoryId", v)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={categories.isLoading ? "Loading…" : "Select"} />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.data?.map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
-
-          <Field label="Description" error={errors.description?.message}>
-            <Textarea rows={2} {...register("description")} />
-          </Field>
-
-          <Field label="Specifications (optional)">
-            <Textarea rows={2} {...register("specifications")} />
-          </Field>
-
-          <div className="grid grid-cols-3 gap-3">
-            <Field label="Unit" error={errors.unitOfMeasure?.message}>
-              <Select value={unit ?? ""} onValueChange={(v) => setValue("unitOfMeasure", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field label="MOQ" error={errors.minimumOrderQuantity?.message}>
-              <Input type="number" min={1} {...register("minimumOrderQuantity")} />
-            </Field>
-            <Field label="Lead time (days)" error={errors.leadTimeDays?.message}>
-              <Input type="number" min={0} {...register("leadTimeDays")} />
-            </Field>
-          </div>
-
-          {/* Variants */}
-          <Card className="p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="font-medium">Variants</h3>
-              <Button
-                type="button" variant="outline" size="sm"
-                onClick={() => variantsArray.append({ variantName: "", currency: "ETB", price: 0 })}
-              >
-                <Plus className="h-3 w-3 mr-1" /> Add variant
-              </Button>
-            </div>
-            {variantsArray.fields.map((field, idx) => (
-              <Card key={field.id} className="p-3 space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <Field label="Variant name" error={errors.variants?.[idx]?.variantName?.message}>
-                    <Input {...register(`variants.${idx}.variantName`)} placeholder="Small / Red" />
-                  </Field>
-                  <Field label="Specs (optional)">
-                    <Input {...register(`variants.${idx}.specificationsJson`)} />
-                  </Field>
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  <Field label="Price" error={errors.variants?.[idx]?.price?.message}>
-                    <Input type="number" step="0.01" {...register(`variants.${idx}.price`)} />
-                  </Field>
-                  <Field label="Discounted">
-                    <Input type="number" step="0.01" {...register(`variants.${idx}.discountedPrice`)} />
-                  </Field>
-                  <Field label="Currency">
-                    <select
-                      {...register(`variants.${idx}.currency`)}
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    >
-                      {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </Field>
-                  <Field label="Qty">
-                    <Input type="number" min={0} {...register(`variants.${idx}.initialQuantity`)} />
-                  </Field>
-                </div>
-                {variantsArray.fields.length > 1 && (
-                  <Button
-                    type="button" variant="ghost" size="sm"
-                    onClick={() => variantsArray.remove(idx)}
-                  >
-                    <Trash2 className="h-3 w-3 mr-1" /> Remove variant
-                  </Button>
-                )}
-              </Card>
-            ))}
-          </Card>
-
-          {/* Images */}
-          <Card className="p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="font-medium flex items-center gap-1">
-                <ImageIcon className="h-4 w-4" /> Images (optional)
-              </h3>
-              <Button
-                type="button" variant="outline" size="sm"
-                onClick={() => imagesArray.append({ imageUrl: "", isPrimary: false })}
-              >
-                <Plus className="h-3 w-3 mr-1" /> Add image
-              </Button>
-            </div>
-            {imagesArray.fields.length === 0 && (
-              <p className="text-xs text-muted-foreground">
-                Paste image URLs from any host (no file upload yet).
-              </p>
-            )}
-            {imagesArray.fields.map((field, idx) => (
-              <div key={field.id} className="flex gap-2 items-end">
-                <Field label="Image URL" error={errors.images?.[idx]?.imageUrl?.message}>
-                  <Input {...register(`images.${idx}.imageUrl`)} placeholder="https://…" />
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>
+                {isEdit ? "Edit product" : "Add product"}
+              </DialogTitle>
+            </DialogHeader>
+            <form
+              onSubmit={handleSubmit((v) => mutation.mutate(v))}
+              className="space-y-4"
+            >
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Name" error={errors.name?.message}>
+                  <Input {...register("name")} placeholder="Cotton T-Shirt" />
                 </Field>
-                <label className="flex items-center gap-1 text-xs pb-3">
-                  <input type="checkbox" {...register(`images.${idx}.isPrimary`)} />
-                  Primary
-                </label>
-                <Button
-                  type="button" variant="ghost" size="icon"
-                  onClick={() => imagesArray.remove(idx)}
-                >
-                  <Trash2 className="h-3 w-3" />
-                </Button>
+                <Field label="Category" error={errors.categoryId?.message}>
+                  <Select
+                    value={categoryId ?? ""}
+                    onValueChange={(v) => setValue("categoryId", v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue
+                        placeholder={
+                          categories.isLoading ? "Loading…" : "Select"
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.data?.map((c) => (
+                        <SelectItem key={c.id} value={String(c.id)}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
               </div>
-            ))}
-          </Card>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Saving…" : isEdit ? "Save changes" : "Create product"}
-            </Button>
-          </DialogFooter>
-        </form>
+              <Field label="Description" error={errors.description?.message}>
+                <Textarea rows={2} {...register("description")} />
+              </Field>
+
+              <Field label="Specifications (optional)">
+                <Textarea rows={2} {...register("specifications")} />
+              </Field>
+
+              <div className="grid grid-cols-3 gap-3">
+                <Field label="Unit" error={errors.unitOfMeasure?.message}>
+                  <Select
+                    value={unit ?? ""}
+                    onValueChange={(v) => setValue("unitOfMeasure", v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {UNITS.map((u) => (
+                        <SelectItem key={u} value={u}>
+                          {u}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field label="MOQ" error={errors.minimumOrderQuantity?.message}>
+                  <Input
+                    type="number"
+                    min={1}
+                    {...register("minimumOrderQuantity")}
+                  />
+                </Field>
+                <Field
+                  label="Lead time (days)"
+                  error={errors.leadTimeDays?.message}
+                >
+                  <Input type="number" min={0} {...register("leadTimeDays")} />
+                </Field>
+              </div>
+
+              <Card className="p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-medium">Variants</h3>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      variantsArray.append({
+                        variantName: "",
+                        currency: "ETB",
+                        price: 0,
+                      })
+                    }
+                  >
+                    <Plus className="h-3 w-3 mr-1" /> Add variant
+                  </Button>
+                </div>
+                {variantsArray.fields.map((field, idx) => (
+                  <Card key={field.id} className="p-3 space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field
+                        label="Variant name"
+                        error={errors.variants?.[idx]?.variantName?.message}
+                      >
+                        <Input
+                          {...register(`variants.${idx}.variantName`)}
+                          placeholder="Small / Red"
+                        />
+                      </Field>
+                      <Field label="Specs (optional)">
+                        <Input
+                          {...register(`variants.${idx}.specificationsJson`)}
+                        />
+                      </Field>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      <Field
+                        label="Price"
+                        error={errors.variants?.[idx]?.price?.message}
+                      >
+                        <Input
+                          type="number"
+                          step="0.01"
+                          {...register(`variants.${idx}.price`)}
+                        />
+                      </Field>
+                      <Field label="Discounted">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          {...register(`variants.${idx}.discountedPrice`)}
+                        />
+                      </Field>
+                      <Field label="Currency">
+                        <select
+                          {...register(`variants.${idx}.currency`)}
+                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                        >
+                          {CURRENCIES.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      <Field label="Qty">
+                        <Input
+                          type="number"
+                          min={0}
+                          {...register(`variants.${idx}.initialQuantity`)}
+                        />
+                      </Field>
+                    </div>
+                    {variantsArray.fields.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => variantsArray.remove(idx)}
+                      >
+                        <Trash2 className="h-3 w-3 mr-1" /> Remove variant
+                      </Button>
+                    )}
+                  </Card>
+                ))}
+              </Card>
+
+              <Card className="p-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-medium flex items-center gap-1">
+                      <ImageIcon className="h-4 w-4" /> Product images
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Upload JPEG, PNG, WebP, or GIF. Max 10 MB each.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      imagesArray.append({ imageUrl: "", isPrimary: false })
+                    }
+                  >
+                    <Plus className="h-3 w-3 mr-1" /> Add image
+                  </Button>
+                </div>
+
+                {imagesArray.fields.length === 0 && (
+                  <p className="text-xs text-muted-foreground italic">
+                    No images yet. Add at least one to make your product
+                    discoverable.
+                  </p>
+                )}
+
+                {imagesArray.fields.map((field, idx) => {
+                  const url = imagesArray.fields[idx].imageUrl;
+                  const isUploading = uploadingIdx === idx;
+                  return (
+                    <div
+                      key={field.id}
+                      className="flex gap-3 items-start p-2 border rounded-md"
+                    >
+                      <div className="w-20 h-20 rounded bg-muted overflow-hidden flex-shrink-0 flex items-center justify-center">
+                        {url ? (
+                          <img
+                            src={url}
+                            alt=""
+                            className="w-full h-full object-cover"
+                          />
+                        ) : isUploading ? (
+                          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                        ) : (
+                          <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <label className="block">
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/gif"
+                            onChange={(e) => handleImageUpload(e, idx)}
+                            disabled={isUploading}
+                            className="hidden"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isUploading}
+                            onClick={(e) => {
+                              const input = e.currentTarget
+                                .previousSibling as HTMLInputElement;
+                              input?.click();
+                            }}
+                          >
+                            <Upload className="h-3 w-3 mr-1" />
+                            {isUploading
+                              ? "Uploading…"
+                              : url
+                              ? "Replace"
+                              : "Choose file"}
+                          </Button>
+                        </label>
+                        {url && (
+                          <p
+                            className="text-xs text-muted-foreground truncate"
+                            title={url}
+                          >
+                            {url}
+                          </p>
+                        )}
+                        {errors.images?.[idx]?.imageUrl && (
+                          <p className="text-xs text-destructive">
+                            {errors.images[idx]?.imageUrl?.message}
+                          </p>
+                        )}
+                      </div>
+
+                      <label className="flex items-center gap-1 text-xs self-center">
+                        <input
+                          type="checkbox"
+                          {...register(`images.${idx}.isPrimary`)}
+                        />
+                        Primary
+                      </label>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => imagesArray.remove(idx)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </Card>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onOpenChange(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={mutation.isPending}>
+                  {mutation.isPending
+                    ? "Saving…"
+                    : isEdit
+                    ? "Save changes"
+                    : "Create product"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
 function Field({
-  label, error, children,
-}: { label: string; error?: string; children: React.ReactNode }) {
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="space-y-1">
       <Label>{label}</Label>
