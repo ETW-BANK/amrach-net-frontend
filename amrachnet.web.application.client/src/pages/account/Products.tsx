@@ -26,11 +26,12 @@ export default function Products() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  // Two different IDs:
-  // - companyId: for the LIST endpoint  (/api/Product/supplier/{companyId})
-  // - userId:    for CREATE/MUTATE      (backend converts userId → companyId)
+  // Products.SupplierId is a Company ID. Use companyId consistently for both
+  // list queries and create/update mutations — never user.id.
+  // (Sending user.id here is a trap: userId values can collide with a
+  // different company's ID, causing products to be saved under the wrong
+  // supplier. See backend ProductService.CreateProductAsync.)
   const companyId = user?.companyId ?? 0;
-  const userId = user?.id ?? 0;
 
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -194,7 +195,7 @@ export default function Products() {
         key={editing ? `edit-${editing.id}` : "create"}
         open={formOpen}
         onOpenChange={setFormOpen}
-        supplierId={userId}
+        supplierId={companyId}
         product={editing}
       />
 
