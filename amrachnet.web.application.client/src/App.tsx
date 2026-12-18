@@ -22,6 +22,7 @@ import SupplierSignUp from "@/pages/auth/SupplierSignUp";
 import Products from "@/pages/account/Products";
 import ProductList from "./pages/products/ProductList";
 import ProductDetail from "./pages/products/ProductDetail";
+import Cart from "./pages/cart/Cart";
 
 const queryClient = new QueryClient();
 
@@ -41,11 +42,13 @@ const App = () => (
             <Route path="/signup/supplier" element={<SupplierSignUp />} />
             <Route path="/products" element={<ProductList />} />
             <Route path="/products/:id" element={<ProductDetail />} />
+            <Route path="/cart" element={<Cart />} />
 
             {/* Authenticated (any role) */}
             <Route element={<ProtectedRoute />}>
               <Route path="/account" element={<Account />} />
               <Route path="/account/products" element={<Products />} />
+              
 
               {/* Admin-only dashboard */}
               <Route element={<RequireRole roles={["Admin"]} />}>

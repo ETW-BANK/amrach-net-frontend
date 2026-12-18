@@ -8,11 +8,17 @@ import { Input } from "@/components/ui/input";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { useProduct } from "@/hooks/useProducts";
 import { ArrowLeft, ShoppingCart, Shield, Truck, Star, Package } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { useAddToCart } from "@/hooks/useCart";
+import { toast } from "sonner";
 
 export default function ProductDetail() {
     const { id } = useParams<{ id: string }>();
     const productId = Number(id);
     const { data: product, isLoading, isError, error } = useProduct(productId);
+    const { user } = useAuth();
+    const addToCart = useAddToCart();
+    const isAuthenticated = !!user;
     const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
     const [quantity, setQuantity] = useState(1);
 
@@ -116,8 +122,8 @@ export default function ProductDetail() {
                                             key={v.id}
                                             onClick={() => setSelectedVariantId(v.id ?? null)}
                                             className={`px-3 py-1.5 rounded border text-sm ${(selectedVariantId ?? product.variants?.[0]?.id) === v.id
-                                                    ? "border-primary bg-primary/10 text-primary"
-                                                    : "border-border hover:border-primary/50"
+                                                ? "border-primary bg-primary/10 text-primary"
+                                                : "border-border hover:border-primary/50"
                                                 }`}
                                         >
                                             {v.variantName} — {v.currency} {v.price}
@@ -155,18 +161,52 @@ export default function ProductDetail() {
                                     type="number"
                                     min={product.minimumOrderQuantity}
                                     value={quantity}
-                                    onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
+                                    onChange={(e) =>
+                                        setQuantity(
+                                            Math.max(product.minimumOrderQuantity ?? 1, Number(e.target.value))
+                                        )
+                                    }
                                     className="w-24"
                                 />
                             </div>
-                            <Button size="lg" className="flex-1" disabled>
+                            <Button
+                                size="lg"
+                                className="flex-1"
+                                disabled={
+                                    !isAuthenticated || !selectedVariant || addToCart.isPending
+                                }
+                                onClick={() => {
+                                    if (!user) {
+                                        toast.error("Please sign in to add items to your cart");
+                                        return;
+                                    }
+                                    if (!selectedVariant?.id) {
+                                        toast.error("Please select a variant");
+                                        return;
+                                    }
+                                    addToCart.mutate({
+                                        userId: user.id,
+                                        productVariantId: selectedVariant.id,
+                                        quantity,
+                                    });
+                                }}
+                            >
                                 <ShoppingCart className="h-4 w-4 mr-2" />
-                                Add to Cart (coming soon)
+                                {addToCart.isPending
+                                    ? "Adding…"
+                                    : isAuthenticated
+                                        ? "Add to Cart"
+                                        : "Sign in to add to cart"}
                             </Button>
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                            Cart is coming in the next feature release.
-                        </p>
+                        {!isAuthenticated && (
+                            <p className="text-xs text-muted-foreground">
+                                <Link to="/login" className="text-primary hover:underline">
+                                    Sign in
+                                </Link>{" "}
+                                to add items to your cart.
+                            </p>
+                        )}
                     </div>
                 </div>
             </main>

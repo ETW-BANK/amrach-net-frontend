@@ -9,6 +9,7 @@ import { BrandLogo } from "@/components/layout/BrandLogo";
 import { productService } from "@/api/productService";
 import { hasRole } from "@/lib/roles";
 import type { Category } from "@/types/product";
+import { useCartSummary } from "@/hooks/useCart";
 
 export const Header = () => {
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
@@ -17,7 +18,8 @@ export const Header = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuth();
-
+  const { data: cartSummary } = useCartSummary(user?.id);
+  const cartCount = cartSummary?.itemCount ?? 0;
   const { data: categories } = useQuery<Category[]>({
     queryKey: ["categories"],
     queryFn: () => productService.listCategories(),
@@ -151,11 +153,16 @@ export const Header = () => {
           {/* Right Actions - Desktop */}
           <div className="hidden md:flex items-center gap-6">
             <Link
-              to="/products"
+              to="/cart"
               className="flex flex-col items-center text-muted-foreground hover:text-primary transition-colors relative"
             >
               <ShoppingCart className="h-6 w-6" />
               <span className="text-xs mt-1">Cart</span>
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs rounded-full h-5 w-5 flex items-center justify-center">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
             </Link>
 
             {isAuthenticated ? (
@@ -179,8 +186,13 @@ export const Header = () => {
 
           {/* Mobile Actions */}
           <div className="flex md:hidden items-center gap-3 ml-auto">
-            <Link to="/products" className="relative">
+            <Link to="/cart" className="relative">
               <ShoppingCart className="h-6 w-6" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs rounded-full h-4 w-4 flex items-center justify-center text-[10px]">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
             </Link>
             <Button variant="hero" size="sm" onClick={handleAuthClick}>
               <User className="h-4 w-4" />
