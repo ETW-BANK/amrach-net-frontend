@@ -1,13 +1,17 @@
 import { NavLink, Outlet, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Users, BarChart3, Settings, LogOut, ArrowLeft, ShieldCheck } from "lucide-react";
+import {
+  LayoutDashboard, Users, BarChart3, Settings, LogOut, ArrowLeft, ShieldCheck, FolderTree,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 
+
 const items = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/dashboard/users", label: "Users", icon: Users },
-  { to: "/dashboard/supplier-verification", label: "Verify Suppliers", icon: ShieldCheck }, // <-- NEW LINK
+  { to: "/dashboard/supplier-verification", label: "Verify Suppliers", icon: ShieldCheck },
+  { to: "/dashboard/categories", label: "Categories", icon: FolderTree },  // ← NEW
   { to: "/dashboard/reports", label: "Reports", icon: BarChart3 },
   { to: "/dashboard/settings", label: "Settings", icon: Settings },
 ];

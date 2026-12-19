@@ -29,6 +29,7 @@ import RFQDetail from "./pages/rfq/RFQDetail";
 import QuoteCompare from "./pages/rfq/QuoteCompare";
 import POList from "./pages/purchase-orders/POList";
 import PODetail from "./pages/purchase-orders/PODetail";
+import CategoryManagement from "./pages/dashboard/CategoryManagement";
 
 const queryClient = new QueryClient();
 
@@ -71,6 +72,7 @@ const App = () => (
                   <Route path="reports" element={<Reports />} />
                   <Route path="settings" element={<Settings />} />
                   <Route path="/dashboard/supplier-verification" element={<SupplierVerification />} />
+                  <Route path="categories" element={<CategoryManagement />} />
                 </Route>
               </Route>
             </Route>

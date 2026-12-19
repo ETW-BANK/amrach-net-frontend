@@ -1,6 +1,15 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Shield, Truck, CreditCard, Headphones } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronRight,
+  ChevronDown,
+  Shield,
+  Truck,
+  CreditCard,
+  Headphones,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { productService } from "@/api/productService";
 import { useAuth } from "@/context/AuthContext";
@@ -16,18 +25,31 @@ const iconFor = (name: string): string => {
   if (n.includes("machine") || n.includes("industrial")) return "⚙️";
   if (n.includes("beauty") || n.includes("health")) return "💄";
   if (n.includes("packag")) return "📦";
+  if (n.includes("construction") || n.includes("building")) return "🏗️";
+  if (n.includes("pharmaceutical") || n.includes("medical")) return "💊";
+  if (n.includes("textile")) return "🧵";
+  if (n.includes("circular")) return "♻️";
+  if (n.includes("agriculture") || n.includes("food")) return "🌾";
+  if (n.includes("chemical") || n.includes("plastic")) return "🧪";
+  if (n.includes("metal") || n.includes("mineral")) return "⛏️";
+  if (n.includes("leather")) return "👜";
   return "🏷️";
 };
 
 export const HeroSection = () => {
   const { isAuthenticated } = useAuth();
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+
   const { data: categories } = useQuery<Category[]>({
     queryKey: ["categories"],
     queryFn: () => productService.listCategories(),
     staleTime: 5 * 60_000,
   });
 
-  const topCategories = (categories ?? []).slice(0, 8);
+  // ALL root categories — no slice limit
+  const topCategories = (categories ?? []).filter(
+    (c) => c.parentCategoryId == null
+  );
 
   return (
     <section className="bg-gradient-to-br from-secondary via-background to-secondary">
@@ -39,31 +61,81 @@ export const HeroSection = () => {
               <div className="bg-gradient-hero text-primary-foreground px-4 py-3">
                 <h3 className="font-semibold">Categories</h3>
               </div>
-              <div className="p-2">
+              <div className="p-2 max-h-[380px] overflow-y-auto">
                 {topCategories.length === 0 ? (
                   <p className="px-3 py-2 text-sm text-muted-foreground">
                     Loading categories…
                   </p>
                 ) : (
-                  topCategories.map((cat) => (
-                    <Link
-                      key={cat.id}
-                      to={`/products?category=${cat.id}`}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-muted transition-colors group"
-                    >
-                      <span className="text-xl">{iconFor(cat.name)}</span>
-                      <span className="text-sm text-foreground group-hover:text-primary transition-colors">
-                        {cat.name}
-                      </span>
-                      <ArrowRight className="h-4 w-4 ml-auto text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </Link>
-                  ))
+                  topCategories.map((cat) => {
+                    const children = (categories ?? []).filter(
+                      (c) => c.parentCategoryId === cat.id
+                    );
+                    const hasChildren = children.length > 0;
+                    const isOpen = expandedId === cat.id;
+
+                    return (
+                      <div key={cat.id} className="mb-1">
+                        <div className="flex items-center gap-1">
+                          {hasChildren ? (
+                            <button
+                              type="button"
+                              aria-expanded={isOpen}
+                              aria-label={isOpen ? "Collapse" : "Expand"}
+                              onClick={() =>
+                                setExpandedId(isOpen ? null : cat.id)
+                              }
+                              className="p-1 ml-1 text-muted-foreground hover:text-primary transition-colors"
+                            >
+                              {isOpen ? (
+                                <ChevronDown className="h-4 w-4" />
+                              ) : (
+                                <ChevronRight className="h-4 w-4" />
+                              )}
+                            </button>
+                          ) : (
+                            <span className="w-6 ml-1" />
+                          )}
+
+                          <Link
+                            to={`/products?category=${cat.id}`}
+                            className="flex items-center gap-3 px-2 py-2 rounded-md hover:bg-muted transition-colors group flex-1 min-w-0"
+                          >
+                            <span className="text-lg flex-shrink-0">
+                              {iconFor(cat.name)}
+                            </span>
+                            <span className="text-sm text-foreground group-hover:text-primary transition-colors flex-1 truncate">
+                              {cat.name}
+                            </span>
+                            <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+                          </Link>
+                        </div>
+
+                        {/* Children — hidden by default, shown only when expanded */}
+                        {hasChildren && isOpen && (
+                          <div className="pl-7 border-l-2 border-border ml-5">
+                            {children.map((child) => (
+                              <Link
+                                key={child.id}
+                                to={`/products?category=${child.id}`}
+                                className="flex items-center gap-2 px-3 py-1.5 rounded-md hover:bg-muted transition-colors"
+                              >
+                                <span className="text-xs text-muted-foreground hover:text-primary">
+                                  {child.name}
+                                </span>
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
                 <Link
                   to="/products"
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-muted transition-colors group"
+                  className="flex items-center gap-3 px-3 py-2.5 mt-1 rounded-md hover:bg-muted transition-colors group"
                 >
-                  <span className="text-xl">📋</span>
+                  <span className="text-lg">📋</span>
                   <span className="text-sm text-primary font-medium group-hover:underline">
                     View all products
                   </span>
@@ -127,7 +199,9 @@ export const HeroSection = () => {
                   <div className="bg-success/10 text-success rounded-full p-2">
                     <Icon className="h-4 w-4" />
                   </div>
-                  <span className="text-xs font-medium text-foreground">{label}</span>
+                  <span className="text-xs font-medium text-foreground">
+                    {label}
+                  </span>
                 </div>
               ))}
             </div>
@@ -137,7 +211,9 @@ export const HeroSection = () => {
           <div className="col-span-12 lg:col-span-3 space-y-4">
             {!isAuthenticated && (
               <div className="bg-card rounded-lg shadow-card p-4">
-                <h4 className="font-semibold text-foreground mb-3">Sign in to access</h4>
+                <h4 className="font-semibold text-foreground mb-3">
+                  Sign in to access
+                </h4>
                 <ul className="space-y-2 text-sm text-muted-foreground mb-4">
                   <li className="flex items-center gap-2">
                     <span className="text-success">✓</span> Personalized recommendations
@@ -164,7 +240,9 @@ export const HeroSection = () => {
             )}
 
             <div className="bg-gradient-to-br from-primary/10 to-accent/5 rounded-lg p-4 border border-primary/20">
-              <h4 className="font-semibold text-foreground mb-2">Get Quotes Fast</h4>
+              <h4 className="font-semibold text-foreground mb-2">
+                Get Quotes Fast
+              </h4>
               <p className="text-sm text-muted-foreground mb-3">
                 {isAuthenticated
                   ? "Submit an RFQ and receive quotes from suppliers"
@@ -177,7 +255,10 @@ export const HeroSection = () => {
               </Link>
             </div>
 
-            <Link to="/signup" className="block relative h-32 rounded-lg overflow-hidden group">
+            <Link
+              to="/signup"
+              className="block relative h-32 rounded-lg overflow-hidden group"
+            >
               <img
                 src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=150&fit=crop"
                 alt="Promo"
@@ -185,9 +266,15 @@ export const HeroSection = () => {
               />
               <div className="absolute inset-0 bg-gradient-to-r from-foreground/80 to-transparent flex items-center p-4">
                 <div>
-                  <p className="text-xs text-primary-foreground/80">LIMITED TIME</p>
-                  <p className="text-lg font-bold text-primary-foreground">New User Deals</p>
-                  <p className="text-xs text-primary-foreground/80">Up to 70% OFF</p>
+                  <p className="text-xs text-primary-foreground/80">
+                    LIMITED TIME
+                  </p>
+                  <p className="text-lg font-bold text-primary-foreground">
+                    New User Deals
+                  </p>
+                  <p className="text-xs text-primary-foreground/80">
+                    Up to 70% OFF
+                  </p>
                 </div>
               </div>
             </Link>

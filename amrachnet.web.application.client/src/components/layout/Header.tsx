@@ -1,15 +1,25 @@
 import { useState, FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Search, ShoppingCart, User, ChevronDown, Menu, Globe, X, LayoutDashboard, LogOut, Home } from "lucide-react";
+import {
+  Search,
+  ShoppingCart,
+  User,
+  ChevronDown,
+  Menu,
+  Globe,
+  X,
+  LayoutDashboard,
+  LogOut,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { productService } from "@/api/productService";
 import { hasRole } from "@/lib/roles";
-import type { Category } from "@/types/product";
 import { useCartSummary } from "@/hooks/useCart";
+import type { Category } from "@/types/product";
 
 export const Header = () => {
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
@@ -20,6 +30,7 @@ export const Header = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const { data: cartSummary } = useCartSummary(user?.id);
   const cartCount = cartSummary?.itemCount ?? 0;
+
   const { data: categories } = useQuery<Category[]>({
     queryKey: ["categories"],
     queryFn: () => productService.listCategories(),
@@ -28,6 +39,11 @@ export const Header = () => {
 
   const isAdmin = hasRole(user, "Admin");
   const accountRoute = isAdmin ? "/dashboard" : "/account";
+
+  // Root categories only (for dropdown + mobile drawer)
+  const rootCategories = (categories ?? []).filter(
+    (c) => c.parentCategoryId == null
+  );
 
   const handleAuthClick = () => {
     if (isAuthenticated) {
@@ -59,19 +75,34 @@ export const Header = () => {
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-10 text-sm">
             <div className="flex items-center gap-6">
-              <Link to="/products" className="text-muted-foreground hover:text-primary transition-colors">
+              <Link
+                to="/products"
+                className="text-muted-foreground hover:text-primary transition-colors"
+              >
                 Browse Products
               </Link>
-              <Link to="/signup/supplier" className="text-muted-foreground hover:text-primary transition-colors">
+              <Link
+                to="/signup/supplier"
+                className="text-muted-foreground hover:text-primary transition-colors"
+              >
                 Become a Supplier
               </Link>
-              <Link to="/rfq" className="text-muted-foreground hover:text-primary transition-colors">
+              <Link
+                to="/rfq"
+                className="text-muted-foreground hover:text-primary transition-colors"
+              >
                 RFQs
               </Link>
-              <Link to="/purchase-orders" className="text-muted-foreground hover:text-primary transition-colors">
-  Purchase Orders
-</Link>
-              <Link to="/" className="text-muted-foreground hover:text-primary transition-colors">
+              <Link
+                to="/purchase-orders"
+                className="text-muted-foreground hover:text-primary transition-colors"
+              >
+                Purchase Orders
+              </Link>
+              <Link
+                to="/"
+                className="text-muted-foreground hover:text-primary transition-colors"
+              >
                 Help
               </Link>
             </div>
@@ -113,10 +144,10 @@ export const Header = () => {
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
                 </button>
                 {isMenuOpen && (
-                  <div className="absolute top-full left-0 w-64 bg-card border border-border rounded-md shadow-lg mt-1 py-2 z-50 max-h-96 overflow-y-auto">
+                  <div className="absolute top-full left-0 w-72 bg-card border border-border rounded-md shadow-lg mt-1 py-2 z-50 max-h-96 overflow-y-auto">
                     <button
                       type="button"
-                      className="w-full text-left px-4 py-2 text-sm hover:bg-muted hover:text-primary transition-colors"
+                      className="w-full text-left px-4 py-2 text-sm hover:bg-muted hover:text-primary transition-colors font-medium"
                       onClick={() => {
                         setSelectedCategory(null);
                         setIsMenuOpen(false);
@@ -124,19 +155,39 @@ export const Header = () => {
                     >
                       All Categories
                     </button>
-                    {(categories ?? []).map((cat) => (
-                      <button
-                        type="button"
-                        key={cat.id}
-                        className="w-full text-left px-4 py-2 text-sm hover:bg-muted hover:text-primary transition-colors"
-                        onClick={() => {
-                          setSelectedCategory(cat);
-                          setIsMenuOpen(false);
-                        }}
-                      >
-                        {cat.name}
-                      </button>
-                    ))}
+
+                    {rootCategories.map((parent) => {
+                      const children = (categories ?? []).filter(
+                        (c) => c.parentCategoryId === parent.id
+                      );
+                      return (
+                        <div key={parent.id}>
+                          <button
+                            type="button"
+                            className="w-full text-left px-4 py-2 text-sm hover:bg-muted hover:text-primary transition-colors font-medium"
+                            onClick={() => {
+                              setSelectedCategory(parent);
+                              setIsMenuOpen(false);
+                            }}
+                          >
+                            {parent.name}
+                          </button>
+                          {children.map((child) => (
+                            <button
+                              key={child.id}
+                              type="button"
+                              className="w-full text-left px-8 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
+                              onClick={() => {
+                                setSelectedCategory(child);
+                                setIsMenuOpen(false);
+                              }}
+                            >
+                              {child.name}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -149,7 +200,12 @@ export const Header = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
 
-              <Button type="submit" variant="search" size="lg" className="h-11">
+              <Button
+                type="submit"
+                variant="search"
+                size="lg"
+                className="h-11"
+              >
                 <Search className="h-5 w-5" />
                 <span className="hidden sm:inline">Search</span>
               </Button>
@@ -173,7 +229,11 @@ export const Header = () => {
 
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
-                <Button variant="hero" size="default" onClick={() => navigate(accountRoute)}>
+                <Button
+                  variant="hero"
+                  size="default"
+                  onClick={() => navigate(accountRoute)}
+                >
                   <LayoutDashboard className="h-4 w-4" />
                   {isAdmin ? "Dashboard" : "Account"}
                 </Button>
@@ -183,7 +243,11 @@ export const Header = () => {
                 </Button>
               </div>
             ) : (
-              <Button variant="hero" size="default" onClick={handleAuthClick}>
+              <Button
+                variant="hero"
+                size="default"
+                onClick={handleAuthClick}
+              >
                 <User className="h-4 w-4" />
                 Sign In
               </Button>
@@ -216,35 +280,16 @@ export const Header = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
-            <Button type="submit" variant="search" size="default" className="h-10 rounded-r-md rounded-l-none">
+            <Button
+              type="submit"
+              variant="search"
+              size="default"
+              className="h-10 rounded-r-md rounded-l-none"
+            >
               <Search className="h-5 w-5" />
             </Button>
           </div>
         </form>
-      </div>
-
-      {/* Category Navigation - Desktop */}
-      <div className="border-t border-border bg-card hidden md:block">
-        <div className="container mx-auto px-4">
-          <div className="flex items-center gap-8 h-12 overflow-x-auto">
-            <Link
-              to="/products"
-              className="flex items-center gap-2 text-sm font-medium text-foreground hover:text-primary transition-colors whitespace-nowrap"
-            >
-              <Home className="h-4 w-4" />
-              All Products
-            </Link>
-            {(categories ?? []).slice(0, 8).map((cat) => (
-              <Link
-                key={cat.id}
-                to={`/products?category=${cat.id}`}
-                className="text-sm text-muted-foreground hover:text-primary transition-colors whitespace-nowrap"
-              >
-                {cat.name}
-              </Link>
-            ))}
-          </div>
-        </div>
       </div>
 
       {/* Mobile Menu Drawer */}
@@ -269,17 +314,32 @@ export const Header = () => {
 
               {isAuthenticated ? (
                 <div className="space-y-2 mb-6">
-                  <Button variant="hero" className="w-full" onClick={() => { navigate(accountRoute); setIsMobileMenuOpen(false); }}>
+                  <Button
+                    variant="hero"
+                    className="w-full"
+                    onClick={() => {
+                      navigate(accountRoute);
+                      setIsMobileMenuOpen(false);
+                    }}
+                  >
                     <LayoutDashboard className="h-4 w-4 mr-2" />
                     {isAdmin ? "Dashboard" : "My Account"}
                   </Button>
-                  <Button variant="outline" className="w-full" onClick={handleLogout}>
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={handleLogout}
+                  >
                     <LogOut className="h-4 w-4 mr-2" />
                     Logout
                   </Button>
                 </div>
               ) : (
-                <Button variant="hero" className="w-full mb-6" onClick={handleAuthClick}>
+                <Button
+                  variant="hero"
+                  className="w-full mb-6"
+                  onClick={handleAuthClick}
+                >
                   <User className="h-4 w-4 mr-2" />
                   Sign In
                 </Button>
@@ -302,20 +362,54 @@ export const Header = () => {
                   >
                     Become a Supplier
                   </Link>
+                  <Link
+                    to="/rfq"
+                    className="block py-2 text-muted-foreground hover:text-primary transition-colors"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    RFQs
+                  </Link>
+                  <Link
+                    to="/purchase-orders"
+                    className="block py-2 text-muted-foreground hover:text-primary transition-colors"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    Purchase Orders
+                  </Link>
                 </div>
 
                 <div className="border-b border-border pb-4">
                   <h3 className="font-semibold mb-2">Categories</h3>
-                  {(categories ?? []).slice(0, 8).map((cat) => (
-                    <Link
-                      key={cat.id}
-                      to={`/products?category=${cat.id}`}
-                      className="block py-2 text-muted-foreground hover:text-primary transition-colors"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                    >
-                      {cat.name}
-                    </Link>
-                  ))}
+                  {rootCategories.map((parent) => {
+                    const children = (categories ?? []).filter(
+                      (c) => c.parentCategoryId === parent.id
+                    );
+                    return (
+                      <div key={parent.id} className="mb-1">
+                        <Link
+                          to={`/products?category=${parent.id}`}
+                          className="block py-2 text-muted-foreground hover:text-primary transition-colors"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                          {parent.name}
+                        </Link>
+                        {children.length > 0 && (
+                          <div className="pl-4">
+                            {children.map((child) => (
+                              <Link
+                                key={child.id}
+                                to={`/products?category=${child.id}`}
+                                className="block py-1.5 text-sm text-muted-foreground/80 hover:text-primary transition-colors"
+                                onClick={() => setIsMobileMenuOpen(false)}
+                              >
+                                — {child.name}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 <div>
