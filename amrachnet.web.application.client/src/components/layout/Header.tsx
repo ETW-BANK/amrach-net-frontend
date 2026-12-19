@@ -65,6 +65,9 @@ export const Header = () => {
               <Link to="/signup/supplier" className="text-muted-foreground hover:text-primary transition-colors">
                 Become a Supplier
               </Link>
+              <Link to="/rfq" className="text-muted-foreground hover:text-primary transition-colors">
+                RFQs
+              </Link>
               <Link to="/" className="text-muted-foreground hover:text-primary transition-colors">
                 Help
               </Link>

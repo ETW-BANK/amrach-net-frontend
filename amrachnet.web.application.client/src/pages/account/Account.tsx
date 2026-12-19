@@ -3,7 +3,9 @@ import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { LogOut, Store, Package, Settings, User as UserIcon } from "lucide-react";
+import {
+  LogOut, Store, Package, Settings, User as UserIcon, FileText,
+} from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 
 export default function Account() {
@@ -74,6 +76,21 @@ export default function Account() {
               </Link>
             </Card>
           )}
+
+          {/* RFQs — visible to all authenticated users (buyers create, suppliers quote) */}
+          <Card className="p-6 space-y-2">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <FileText className="h-4 w-4" /> RFQs
+            </div>
+            <p className="text-sm">
+              {isSupplier
+                ? "Browse open RFQs and submit quotes."
+                : "Create and manage requests for quotation."}
+            </p>
+            <Link to="/rfq">
+              <Button variant="outline" size="sm">View RFQs →</Button>
+            </Link>
+          </Card>
 
           <Card className="p-6 space-y-2">
             <div className="flex items-center gap-2 text-muted-foreground">

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Shield, Truck, CreditCard, Headphones } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { productService } from "@/api/productService";
+import { useAuth } from "@/context/AuthContext";
 import type { Category } from "@/types/product";
 
 const iconFor = (name: string): string => {
@@ -19,6 +20,7 @@ const iconFor = (name: string): string => {
 };
 
 export const HeroSection = () => {
+  const { isAuthenticated } = useAuth();
   const { data: categories } = useQuery<Category[]>({
     queryKey: ["categories"],
     queryFn: () => productService.listCategories(),
@@ -133,38 +135,42 @@ export const HeroSection = () => {
 
           {/* Right Sidebar */}
           <div className="col-span-12 lg:col-span-3 space-y-4">
-            <div className="bg-card rounded-lg shadow-card p-4">
-              <h4 className="font-semibold text-foreground mb-3">Sign in to access</h4>
-              <ul className="space-y-2 text-sm text-muted-foreground mb-4">
-                <li className="flex items-center gap-2">
-                  <span className="text-success">✓</span> Personalized recommendations
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="text-success">✓</span> Order management
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="text-success">✓</span> Exclusive deals
-                </li>
-              </ul>
-              <Link to="/login">
-                <Button variant="hero" className="w-full">
-                  Sign In
-                </Button>
-              </Link>
-              <p className="text-center text-xs text-muted-foreground mt-3">
-                New user?{" "}
-                <Link to="/signup" className="text-primary hover:underline">
-                  Join free
+            {!isAuthenticated && (
+              <div className="bg-card rounded-lg shadow-card p-4">
+                <h4 className="font-semibold text-foreground mb-3">Sign in to access</h4>
+                <ul className="space-y-2 text-sm text-muted-foreground mb-4">
+                  <li className="flex items-center gap-2">
+                    <span className="text-success">✓</span> Personalized recommendations
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="text-success">✓</span> Order management
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="text-success">✓</span> Exclusive deals
+                  </li>
+                </ul>
+                <Link to="/login">
+                  <Button variant="hero" className="w-full">
+                    Sign In
+                  </Button>
                 </Link>
-              </p>
-            </div>
+                <p className="text-center text-xs text-muted-foreground mt-3">
+                  New user?{" "}
+                  <Link to="/signup" className="text-primary hover:underline">
+                    Join free
+                  </Link>
+                </p>
+              </div>
+            )}
 
             <div className="bg-gradient-to-br from-primary/10 to-accent/5 rounded-lg p-4 border border-primary/20">
               <h4 className="font-semibold text-foreground mb-2">Get Quotes Fast</h4>
               <p className="text-sm text-muted-foreground mb-3">
-                Sign up to submit an RFQ and receive quotes from suppliers
+                {isAuthenticated
+                  ? "Submit an RFQ and receive quotes from suppliers"
+                  : "Sign up to submit an RFQ and receive quotes from suppliers"}
               </p>
-              <Link to="/signup">
+              <Link to={isAuthenticated ? "/rfq/new" : "/signup"}>
                 <Button variant="default" size="sm" className="w-full">
                   Request for Quotation
                 </Button>

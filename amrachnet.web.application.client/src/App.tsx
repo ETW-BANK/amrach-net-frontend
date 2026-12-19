@@ -23,6 +23,10 @@ import Products from "@/pages/account/Products";
 import ProductList from "./pages/products/ProductList";
 import ProductDetail from "./pages/products/ProductDetail";
 import Cart from "./pages/cart/Cart";
+import RFQList from "./pages/rfq/RFQList";
+import RFQCreate from "./pages/rfq/RFQCreate";
+import RFQDetail from "./pages/rfq/RFQDetail";
+import QuoteCompare from "./pages/rfq/QuoteCompare";
 
 const queryClient = new QueryClient();
 
@@ -43,6 +47,11 @@ const App = () => (
             <Route path="/products" element={<ProductList />} />
             <Route path="/products/:id" element={<ProductDetail />} />
             <Route path="/cart" element={<Cart />} />
+            
+<Route path="/rfq" element={<RFQList />} />
+<Route path="/rfq/new" element={<RFQCreate />} />
+<Route path="/rfq/:id" element={<RFQDetail />} />
+<Route path="/rfq/:id/compare" element={<QuoteCompare />} />
 
             {/* Authenticated (any role) */}
             <Route element={<ProtectedRoute />}>

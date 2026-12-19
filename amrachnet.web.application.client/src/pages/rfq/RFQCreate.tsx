@@ -72,9 +72,9 @@ export default function RFQCreate() {
         title: values.title,
         description: values.description || null,
         neededByDate: new Date(values.neededByDate).toISOString(),
-        buyerId: user.id,
+       buyerId: user.companyId ?? user.id,
         isPublic: values.isPublic,
-        targetSupplierIds: null,
+       targetSupplierIds: [],
         lineItems: values.lineItems.map((li) => ({
           productVariantId: Number(li.productVariantId),
           quantity: li.quantity,
