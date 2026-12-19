@@ -27,6 +27,8 @@ import {
 import {
   ArrowLeft, Award, XCircle, BarChart3, MessageSquare, FileText, Clock,
 } from "lucide-react";
+import QuoteSubmitDialog from "@/components/rfq/QuoteSubmitDialog";
+import { hasRole } from "@/lib/roles";
 
 function formatDate(iso?: string): string {
   if (!iso) return "—";
@@ -57,6 +59,7 @@ export default function RFQDetail() {
   const awardRFQ = useAwardRFQ(rfqId);
   const cancelRFQ = useCancelRFQ(rfqId);
 
+  const [quoteDialogOpen, setQuoteDialogOpen] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [awardDialog, setAwardDialog] = useState<{
@@ -65,13 +68,35 @@ export default function RFQDetail() {
   } | null>(null);
   const [awardMessage, setAwardMessage] = useState("");
 
-  const isBuyer = user?.id != null && rfq.data?.buyerId === user.id;
+  // ---- Role checks ----
+  const hasSupplierRole =
+    user?.roles?.includes("Supplier") || user?.roles?.includes("Hybrid");
+  const isAdmin = hasRole(user, "Admin");
+
+  // Buyer check: RFQ.buyerId is a COMPANY id, and user.companyId is the
+  // current user's company id. Compare those — NOT user.id (user id).
+  const isBuyer =
+    user?.companyId != null && rfq.data?.buyerId === user.companyId;
+  const isSupplier = hasSupplierRole && !isBuyer;
+
   const status = rfq.data?.status as RFQStatusValue | undefined;
+  const quoteList = quotes.data ?? [];
+
+  // The current supplier's own quote (if any). Matched by supplierId (company id).
+  const myQuote = quoteList.find((q) => q.supplierId === user?.companyId);
+
+  const canSubmitQuote =
+    isSupplier &&
+    status !== undefined &&
+    (status === RFQ_STATUS.Open || status === RFQ_STATUS.Quoted) &&
+    !myQuote;
+
   const canAward =
     isBuyer &&
     status !== undefined &&
     (status === RFQ_STATUS.Quoted || status === RFQ_STATUS.Open) &&
-    (quotes.data?.length ?? 0) > 0;
+    quoteList.length > 0;
+
   const canCancel =
     isBuyer &&
     status !== undefined &&
@@ -79,6 +104,13 @@ export default function RFQDetail() {
       status === RFQ_STATUS.Published ||
       status === RFQ_STATUS.Open ||
       status === RFQ_STATUS.Quoted);
+
+  // Filter quotes for supplier privacy — suppliers see only their own.
+  const visibleQuotes = quoteList.filter((q) => {
+    if (isBuyer || isAdmin) return true;
+    if (isSupplier) return q.supplierId === user?.companyId;
+    return false;
+  });
 
   if (rfq.isLoading) {
     return (
@@ -123,7 +155,6 @@ export default function RFQDetail() {
   }
 
   const r = rfq.data;
-  const quoteList = quotes.data ?? [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -156,7 +187,12 @@ export default function RFQDetail() {
             <p className="text-sm text-muted-foreground">{r.rfqNumber}</p>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
+            {canSubmitQuote && (
+              <Button onClick={() => setQuoteDialogOpen(true)}>
+                <FileText className="h-4 w-4 mr-1" /> Submit Quote
+              </Button>
+            )}
             {canAward && (
               <Link to={`/rfq/${rfqId}/compare`}>
                 <Button variant="outline">
@@ -242,21 +278,23 @@ export default function RFQDetail() {
         <Card className="p-6">
           <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
             <MessageSquare className="h-4 w-4" />
-            Quotes ({quoteList.length})
+            Quotes ({visibleQuotes.length})
           </h2>
 
           {quotes.isLoading ? (
             <Skeleton className="h-32 w-full" />
-          ) : quoteList.length === 0 ? (
+          ) : visibleQuotes.length === 0 ? (
             <div className="text-center py-8 space-y-2">
               <Clock className="h-8 w-8 text-muted-foreground mx-auto" />
               <p className="text-sm text-muted-foreground">
-                No quotes yet. Suppliers will submit quotes once they review your RFQ.
+                {isSupplier
+                  ? "You haven't submitted a quote yet. Click 'Submit Quote' above to respond."
+                  : "No quotes yet. Suppliers will submit quotes once they review your RFQ."}
               </p>
             </div>
           ) : (
             <div className="space-y-3">
-              {quoteList.map((q) => {
+              {visibleQuotes.map((q) => {
                 const qStatus = q.status as QuoteStatusValue | undefined;
                 const isWinner =
                   status === RFQ_STATUS.Awarded &&
@@ -272,7 +310,7 @@ export default function RFQDetail() {
                     }`}
                   >
                     <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-medium truncate">
                           {q.supplierName ?? "Unknown supplier"}
                         </p>
@@ -405,6 +443,13 @@ export default function RFQDetail() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Quote submit dialog */}
+      <QuoteSubmitDialog
+        open={quoteDialogOpen}
+        onOpenChange={setQuoteDialogOpen}
+        rfq={r}
+      />
     </div>
   );
 }
