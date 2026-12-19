@@ -19,7 +19,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Plus, Trash2, Image as ImageIcon, Loader2, Upload } from "lucide-react";
-import type { Product } from "@/types/product";
+import type { Product, Category } from "@/types/product";
 
 const UNITS = ["piece", "kg", "liter", "meter", "box", "pack", "set"];
 const CURRENCIES = ["ETB", "USD", "EUR"];
@@ -45,7 +45,8 @@ const schema = z.object({
   unitOfMeasure: z.string().min(1),
   minimumOrderQuantity: z.coerce.number().int().min(1),
   leadTimeDays: z.coerce.number().int().min(0),
-  categoryId: z.string().min(1, "Select a category"),
+  categoryId: z.string().min(1, "Select a parent category"),
+  subCategoryId: z.string().optional(),
   variants: z.array(variantSchema).min(1, "Add at least one variant"),
   images: z.array(imageSchema).optional(),
 });
@@ -71,12 +72,17 @@ export default function ProductForm({
   const [showSuccess, setShowSuccess] = useState(false);
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
 
-  const categories = useQuery({
+  const categories = useQuery<Category[]>({
     queryKey: ["categories"],
     queryFn: productService.listCategories,
     enabled: open,
     retry: false,
   });
+
+  const allCategories = categories.data ?? [];
+  const parentCategories = allCategories.filter(
+    (c) => c.parentCategoryId == null
+  );
 
   const {
     register, handleSubmit, setValue, watch, reset, control,
@@ -92,6 +98,7 @@ export default function ProductForm({
           minimumOrderQuantity: product.minimumOrderQuantity,
           leadTimeDays: product.leadTimeDays,
           categoryId: String(product.categoryId),
+          subCategoryId: "",
           variants: product.variants.map((v) => ({
             variantName: v.variantName,
             specificationsJson: v.specificationsJson ?? "",
@@ -109,14 +116,26 @@ export default function ProductForm({
           unitOfMeasure: "piece",
           minimumOrderQuantity: 1,
           leadTimeDays: 1,
+          categoryId: "",
+          subCategoryId: "",
           variants: [{ variantName: "Standard", currency: "ETB", price: 0 }],
           images: [],
         },
   });
 
+  // Initialize parent + subcategory correctly when editing
   useEffect(() => {
-    if (!open) return;
-  }, [open]);
+    if (!open || !product || allCategories.length === 0) return;
+    const cat = allCategories.find((c) => c.id === product.categoryId);
+    if (cat && cat.parentCategoryId != null) {
+      // Saved category is a subcategory → parent = its parent, sub = itself
+      setValue("categoryId", String(cat.parentCategoryId));
+      setValue("subCategoryId", String(cat.id));
+    } else {
+      setValue("categoryId", product.categoryId ? String(product.categoryId) : "");
+      setValue("subCategoryId", "");
+    }
+  }, [open, product, allCategories, setValue]);
 
   const variantsArray = useFieldArray({ control, name: "variants" });
   const imagesArray = useFieldArray({ control, name: "images" });
@@ -145,6 +164,11 @@ export default function ProductForm({
         }
       }
 
+      // Final category: subcategory if chosen, else parent category
+      const finalCategoryId = v.subCategoryId
+        ? Number(v.subCategoryId)
+        : Number(v.categoryId);
+
       const payload = {
         name: v.name,
         description: v.description,
@@ -152,7 +176,7 @@ export default function ProductForm({
         unitOfMeasure: v.unitOfMeasure,
         minimumOrderQuantity: v.minimumOrderQuantity,
         leadTimeDays: v.leadTimeDays,
-        categoryId: Number(v.categoryId),
+        categoryId: finalCategoryId,
         supplierId,
         variants: v.variants.map((vr) => ({
           variantName: vr.variantName,
@@ -208,6 +232,16 @@ export default function ProductForm({
 
   const unit = watch("unitOfMeasure");
   const categoryId = watch("categoryId");
+  const subCategoryId = watch("subCategoryId");
+
+  // Children of the selected parent category
+  const subCategories = allCategories.filter(
+    (c) =>
+      categoryId &&
+      categoryId !== "__none__" &&
+      c.parentCategoryId === Number(categoryId)
+  );
+  const hasSubCategories = subCategories.length > 0;
 
   return (
     <Dialog
@@ -262,20 +296,25 @@ export default function ProductForm({
                 <Field label="Name" error={errors.name?.message}>
                   <Input {...register("name")} placeholder="Cotton T-Shirt" />
                 </Field>
-                <Field label="Category" error={errors.categoryId?.message}>
+
+                {/* Parent Category */}
+                <Field label="Category (Parent)" error={errors.categoryId?.message}>
                   <Select
                     value={categoryId ?? ""}
-                    onValueChange={(v) => setValue("categoryId", v)}
+                    onValueChange={(v) => {
+                      setValue("categoryId", v, { shouldValidate: true });
+                      setValue("subCategoryId", ""); // reset subcategory
+                    }}
                   >
                     <SelectTrigger>
                       <SelectValue
                         placeholder={
-                          categories.isLoading ? "Loading…" : "Select"
+                          categories.isLoading ? "Loading…" : "Select parent"
                         }
                       />
                     </SelectTrigger>
                     <SelectContent>
-                      {categories.data?.map((c) => (
+                      {parentCategories.map((c) => (
                         <SelectItem key={c.id} value={String(c.id)}>
                           {c.name}
                         </SelectItem>
@@ -284,6 +323,30 @@ export default function ProductForm({
                   </Select>
                 </Field>
               </div>
+
+              {/* Subcategory — appears only when the parent has children */}
+              {hasSubCategories && (
+                <Field label="Subcategory (optional)">
+                  <Select
+                    value={subCategoryId ?? ""}
+                    onValueChange={(v) => setValue("subCategoryId", v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select subcategory" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {subCategories.map((c) => (
+                        <SelectItem key={c.id} value={String(c.id)}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Leave empty to assign the product to the parent category.
+                  </p>
+                </Field>
+              )}
 
               <Field label="Description" error={errors.description?.message}>
                 <Textarea rows={2} {...register("description")} />
