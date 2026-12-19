@@ -27,6 +27,8 @@ import RFQList from "./pages/rfq/RFQList";
 import RFQCreate from "./pages/rfq/RFQCreate";
 import RFQDetail from "./pages/rfq/RFQDetail";
 import QuoteCompare from "./pages/rfq/QuoteCompare";
+import POList from "./pages/purchase-orders/POList";
+import PODetail from "./pages/purchase-orders/PODetail";
 
 const queryClient = new QueryClient();
 
@@ -47,17 +49,19 @@ const App = () => (
             <Route path="/products" element={<ProductList />} />
             <Route path="/products/:id" element={<ProductDetail />} />
             <Route path="/cart" element={<Cart />} />
-            
-<Route path="/rfq" element={<RFQList />} />
-<Route path="/rfq/new" element={<RFQCreate />} />
-<Route path="/rfq/:id" element={<RFQDetail />} />
-<Route path="/rfq/:id/compare" element={<QuoteCompare />} />
+
+            <Route path="/rfq" element={<RFQList />} />
+            <Route path="/rfq/new" element={<RFQCreate />} />
+            <Route path="/rfq/:id" element={<RFQDetail />} />
+            <Route path="/rfq/:id/compare" element={<QuoteCompare />} />
+            <Route path="/purchase-orders" element={<POList />} />
+            <Route path="/purchase-orders/:id" element={<PODetail />} />
 
             {/* Authenticated (any role) */}
             <Route element={<ProtectedRoute />}>
               <Route path="/account" element={<Account />} />
               <Route path="/account/products" element={<Products />} />
-              
+
 
               {/* Admin-only dashboard */}
               <Route element={<RequireRole roles={["Admin"]} />}>

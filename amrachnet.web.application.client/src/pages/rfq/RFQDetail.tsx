@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import CreatePOFromQuoteDialog from "@/components/purchase-orders/CreatePOFromQuoteDialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -20,6 +21,7 @@ import {
 import {
   RFQ_STATUS,
   RFQ_STATUS_LABEL,
+  QUOTE_STATUS,
   QUOTE_STATUS_LABEL,
   type RFQStatusValue,
   type QuoteStatusValue,
@@ -58,6 +60,10 @@ export default function RFQDetail() {
   const quotes = useRFQQuotes(rfqId);
   const awardRFQ = useAwardRFQ(rfqId);
   const cancelRFQ = useCancelRFQ(rfqId);
+
+  const [createPODialog, setCreatePODialog] = useState<{
+    quote: any;
+  } | null>(null);
 
   const [quoteDialogOpen, setQuoteDialogOpen] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
@@ -104,6 +110,9 @@ export default function RFQDetail() {
       status === RFQ_STATUS.Published ||
       status === RFQ_STATUS.Open ||
       status === RFQ_STATUS.Quoted);
+
+  // Can the buyer create a PO? Only after the RFQ is awarded.
+  const canCreatePO = isBuyer && status === RFQ_STATUS.Awarded;
 
   // Filter quotes for supplier privacy — suppliers see only their own.
   const visibleQuotes = quoteList.filter((q) => {
@@ -296,10 +305,11 @@ export default function RFQDetail() {
             <div className="space-y-3">
               {visibleQuotes.map((q) => {
                 const qStatus = q.status as QuoteStatusValue | undefined;
-                const isWinner =
-                  status === RFQ_STATUS.Awarded &&
-                  r.awardedToSupplierName != null &&
-                  r.awardedToSupplierName === q.supplierName;
+              const isWinner =
+  (qStatus === QUOTE_STATUS.Accepted) ||
+  (status === RFQ_STATUS.Awarded &&
+    r.awardedToSupplierName != null &&
+    r.awardedToSupplierName === q.supplierName);
                 return (
                   <div
                     key={q.id}
@@ -351,6 +361,14 @@ export default function RFQDetail() {
                           }
                         >
                           <Award className="h-3 w-3 mr-1" /> Award
+                        </Button>
+                      )}
+                      {canCreatePO && isWinner && q.id && (
+                        <Button
+                          size="sm"
+                          onClick={() => setCreatePODialog({ quote: q })}
+                        >
+                          <FileText className="h-3 w-3 mr-1" /> Create Purchase Order
                         </Button>
                       )}
                     </div>
@@ -450,6 +468,15 @@ export default function RFQDetail() {
         onOpenChange={setQuoteDialogOpen}
         rfq={r}
       />
+
+      {/* Create PO dialog — rendered when buyer clicks "Create Purchase Order" */}
+      {createPODialog && (
+        <CreatePOFromQuoteDialog
+          open={!!createPODialog}
+          onOpenChange={(o) => !o && setCreatePODialog(null)}
+          quote={createPODialog.quote}
+        />
+      )}
     </div>
   );
 }

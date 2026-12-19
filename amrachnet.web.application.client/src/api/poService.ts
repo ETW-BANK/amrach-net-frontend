@@ -129,14 +129,14 @@ export const poService = {
     return data;
   },
 
-  /** POST /api/PurchaseOrder/{id}/confirm-delivery — mark delivered. */
+/** POST /api/PurchaseOrder/{id}/confirm-delivery — mark delivered. */
   async confirmDelivery(id: number): Promise<PurchaseOrderDto> {
     const { data } = await apiClient.post<PurchaseOrderDto>(
-      `/api/PurchaseOrder/${id}/confirm-delivery`
+      `/api/PurchaseOrder/${id}/confirm-delivery`,
+      {}
     );
     return data;
   },
-
   /** POST /api/PurchaseOrder/{id}/cancel — cancel the PO. */
   async cancel(id: number, reason: string): Promise<PurchaseOrderDto> {
     const { data } = await apiClient.post<PurchaseOrderDto>(

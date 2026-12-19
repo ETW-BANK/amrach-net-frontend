@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  LogOut, Store, Package, Settings, User as UserIcon, FileText,
+  LogOut, Store, Package, Settings, User as UserIcon, FileText, ShoppingBag,
 } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 
@@ -77,7 +77,6 @@ export default function Account() {
             </Card>
           )}
 
-          {/* RFQs — visible to all authenticated users (buyers create, suppliers quote) */}
           <Card className="p-6 space-y-2">
             <div className="flex items-center gap-2 text-muted-foreground">
               <FileText className="h-4 w-4" /> RFQs
@@ -89,6 +88,16 @@ export default function Account() {
             </p>
             <Link to="/rfq">
               <Button variant="outline" size="sm">View RFQs →</Button>
+            </Link>
+          </Card>
+
+          <Card className="p-6 space-y-2">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <ShoppingBag className="h-4 w-4" /> Purchase Orders
+            </div>
+            <p className="text-sm">Track your purchase orders.</p>
+            <Link to="/purchase-orders">
+              <Button variant="outline" size="sm">View Purchase Orders →</Button>
             </Link>
           </Card>
 
