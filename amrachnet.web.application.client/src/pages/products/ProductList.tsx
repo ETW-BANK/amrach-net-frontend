@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { ProductCard } from "@/components/home/ProductCard";
-import { useProducts, useProductsByCategory } from "@/hooks/useProducts";
+import { useProducts } from "@/hooks/useProducts";
 import { ArrowLeft, Search, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { productService } from "@/api/productService";
@@ -17,29 +17,40 @@ export default function ProductList() {
   const categoryParam = searchParams.get("category");
   const categoryId = categoryParam ? Number(categoryParam) : 0;
 
-  // Fetch categories (to show which category is active)
+  // Fetch categories
   const { data: categories } = useQuery<Category[]>({
     queryKey: ["categories"],
     queryFn: () => productService.listCategories(),
     staleTime: 5 * 60_000,
   });
-  const activeCategory = categories?.find((c) => c.id === categoryId);
 
-  // Fetch products — by category if ?category= is present, else all
-  const allProducts = useProducts();
-  const categoryProducts = useProductsByCategory(categoryId);
-  const query = categoryId > 0 ? categoryProducts : allProducts;
+  const allCategories = categories ?? [];
+  const activeCategory = allCategories.find((c) => c.id === categoryId);
 
-  const { data: products, isLoading, isError, error } = query;
+  // All category IDs in the selected category's subtree (parent + children)
+  const categoryIdsInSubtree: number[] = [];
+  if (categoryId > 0) {
+    categoryIdsInSubtree.push(categoryId);
+    allCategories
+      .filter((c) => c.parentCategoryId === categoryId)
+      .forEach((child) => categoryIdsInSubtree.push(child.id));
+  }
+
+  // Fetch all products, filter client-side by category subtree
+  const { data: products, isLoading, isError, error } = useProducts();
   const [search, setSearch] = useState("");
 
-  const filtered = (products ?? []).filter((p) =>
-    search
-      ? `${p.name} ${p.categoryName ?? ""} ${p.supplierName ?? ""}`
-          .toLowerCase()
-          .includes(search.toLowerCase())
-      : true
-  );
+  const filtered = (products ?? [])
+    .filter((p) =>
+      categoryId > 0 ? categoryIdsInSubtree.includes(p.categoryId) : true
+    )
+    .filter((p) =>
+      search
+        ? `${p.name} ${p.categoryName ?? ""} ${p.supplierName ?? ""}`
+            .toLowerCase()
+            .includes(search.toLowerCase())
+        : true
+    );
 
   const clearCategory = () => {
     searchParams.delete("category");
@@ -90,6 +101,28 @@ export default function ProductList() {
             />
           </div>
         </div>
+
+        {/* Subcategory chips — shown when a parent with children is selected */}
+        {activeCategory &&
+          (() => {
+            const children = allCategories.filter(
+              (c) => c.parentCategoryId === activeCategory.id
+            );
+            if (children.length === 0) return null;
+            return (
+              <div className="flex flex-wrap gap-2">
+                {children.map((child) => (
+                  <Link
+                    key={child.id}
+                    to={`/products?category=${child.id}`}
+                    className="px-3 py-1 rounded-full border border-border text-sm text-muted-foreground hover:text-primary hover:border-primary transition-colors"
+                  >
+                    {child.name}
+                  </Link>
+                ))}
+              </div>
+            );
+          })()}
 
         {isLoading ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">

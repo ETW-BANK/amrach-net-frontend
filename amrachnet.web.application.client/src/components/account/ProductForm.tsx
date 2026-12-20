@@ -30,7 +30,7 @@ const variantSchema = z.object({
   price: z.coerce.number().min(0.01, "Min 0.01"),
   discountedPrice: z.union([z.coerce.number().min(0), z.literal("")]).optional(),
   currency: z.string().min(1),
-  initialQuantity: z.coerce.number().int().min(0).optional(),
+  initialQuantity: z.coerce.number().int().min(0, "Stock must be 0 or more"),
 });
 
 const imageSchema = z.object({
@@ -105,7 +105,7 @@ export default function ProductForm({
             price: v.price,
             discountedPrice: v.discountedPrice ?? undefined,
             currency: v.currency,
-            initialQuantity: v.initialQuantity ?? undefined,
+            initialQuantity: v.initialQuantity ?? 0,
           })),
           images: product.images.map((i) => ({
             imageUrl: i.imageUrl,
@@ -118,7 +118,14 @@ export default function ProductForm({
           leadTimeDays: 1,
           categoryId: "",
           subCategoryId: "",
-          variants: [{ variantName: "Standard", currency: "ETB", price: 0 }],
+          variants: [
+            {
+              variantName: "Standard",
+              currency: "ETB",
+              price: 0,
+              initialQuantity: 0,
+            },
+          ],
           images: [],
         },
   });
@@ -128,7 +135,6 @@ export default function ProductForm({
     if (!open || !product || allCategories.length === 0) return;
     const cat = allCategories.find((c) => c.id === product.categoryId);
     if (cat && cat.parentCategoryId != null) {
-      // Saved category is a subcategory → parent = its parent, sub = itself
       setValue("categoryId", String(cat.parentCategoryId));
       setValue("subCategoryId", String(cat.id));
     } else {
@@ -164,7 +170,6 @@ export default function ProductForm({
         }
       }
 
-      // Final category: subcategory if chosen, else parent category
       const finalCategoryId = v.subCategoryId
         ? Number(v.subCategoryId)
         : Number(v.categoryId);
@@ -185,8 +190,7 @@ export default function ProductForm({
           discountedPrice:
             typeof vr.discountedPrice === "number" ? vr.discountedPrice : null,
           currency: vr.currency,
-          initialQuantity:
-            typeof vr.initialQuantity === "number" ? vr.initialQuantity : null,
+          initialQuantity: Number(vr.initialQuantity ?? 0),
         })),
         images: (v.images ?? []).map((img) => ({
           imageUrl: img.imageUrl,
@@ -234,7 +238,6 @@ export default function ProductForm({
   const categoryId = watch("categoryId");
   const subCategoryId = watch("subCategoryId");
 
-  // Children of the selected parent category
   const subCategories = allCategories.filter(
     (c) =>
       categoryId &&
@@ -297,13 +300,12 @@ export default function ProductForm({
                   <Input {...register("name")} placeholder="Cotton T-Shirt" />
                 </Field>
 
-                {/* Parent Category */}
                 <Field label="Category (Parent)" error={errors.categoryId?.message}>
                   <Select
                     value={categoryId ?? ""}
                     onValueChange={(v) => {
                       setValue("categoryId", v, { shouldValidate: true });
-                      setValue("subCategoryId", ""); // reset subcategory
+                      setValue("subCategoryId", "");
                     }}
                   >
                     <SelectTrigger>
@@ -324,7 +326,6 @@ export default function ProductForm({
                 </Field>
               </div>
 
-              {/* Subcategory — appears only when the parent has children */}
               {hasSubCategories && (
                 <Field label="Subcategory (optional)">
                   <Select
@@ -401,6 +402,7 @@ export default function ProductForm({
                         variantName: "",
                         currency: "ETB",
                         price: 0,
+                        initialQuantity: 0,
                       })
                     }
                   >
@@ -455,11 +457,15 @@ export default function ProductForm({
                           ))}
                         </select>
                       </Field>
-                      <Field label="Qty">
+                      <Field
+                        label="Initial stock"
+                        error={errors.variants?.[idx]?.initialQuantity?.message}
+                      >
                         <Input
                           type="number"
                           min={0}
                           {...register(`variants.${idx}.initialQuantity`)}
+                          placeholder="0"
                         />
                       </Field>
                     </div>
