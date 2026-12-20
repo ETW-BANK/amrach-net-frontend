@@ -11,6 +11,8 @@ import { ArrowLeft, ShoppingCart, Shield, Truck, Star, Package } from "lucide-re
 import { useAuth } from "@/context/AuthContext";
 import { useAddToCart } from "@/hooks/useCart";
 import { toast } from "sonner";
+import SupplierRatingWidget from "@/components/ratings/SupplierRatingWidget";
+// REMOVE: import SupplierRatingInput from "@/components/ratings/SupplierRatingInput";
 
 export default function ProductDetail() {
     const { id } = useParams<{ id: string }>();
@@ -91,6 +93,7 @@ export default function ProductDetail() {
                             <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
                         </div>
 
+                        {/* Read-only supplier rating display — NO widget/button here */}
                         {product.supplierName && (
                             <div className="flex items-center gap-2 text-sm">
                                 <span className="text-muted-foreground">Supplier:</span>
@@ -209,6 +212,13 @@ export default function ProductDetail() {
                         )}
                     </div>
                 </div>
+
+                {/* Supplier ratings — the only place to submit a rating */}
+                {product.supplierId && (
+                    <div className="mt-8">
+                        <SupplierRatingWidget supplierId={product.supplierId} />
+                    </div>
+                )}
             </main>
         </div>
     );
