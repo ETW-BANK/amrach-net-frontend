@@ -25,12 +25,16 @@ const UNITS = ["piece", "kg", "liter", "meter", "box", "pack", "set"];
 const CURRENCIES = ["ETB", "USD", "EUR"];
 
 const variantSchema = z.object({
+  id: z.coerce.number().int().optional(),
   variantName: z.string().min(1, "Name required").max(100),
   specificationsJson: z.string().optional(),
   price: z.coerce.number().min(0.01, "Min 0.01"),
   discountedPrice: z.union([z.coerce.number().min(0), z.literal("")]).optional(),
   currency: z.string().min(1),
-  initialQuantity: z.coerce.number().int().min(0, "Stock must be 0 or more"),
+  // Create path — absolute starting stock, cannot be negative
+  initialQuantity: z.coerce.number().int().min(0, "Stock must be 0 or more").optional().default(0),
+  // Edit path — delta applied after save (whole units)
+  stockDelta: z.coerce.number().int().optional(),
 });
 
 const imageSchema = z.object({
@@ -100,12 +104,14 @@ export default function ProductForm({
           categoryId: String(product.categoryId),
           subCategoryId: "",
           variants: product.variants.map((v) => ({
+            id: v.id,
             variantName: v.variantName,
             specificationsJson: v.specificationsJson ?? "",
             price: v.price,
             discountedPrice: v.discountedPrice ?? undefined,
             currency: v.currency,
-            initialQuantity: v.initialQuantity ?? 0,
+            initialQuantity: 0,   // ignored on edit
+            stockDelta: 0,        // delta starts at zero
           })),
           images: product.images.map((i) => ({
             imageUrl: i.imageUrl,
@@ -183,15 +189,29 @@ export default function ProductForm({
         leadTimeDays: v.leadTimeDays,
         categoryId: finalCategoryId,
         supplierId,
-        variants: v.variants.map((vr) => ({
-          variantName: vr.variantName,
-          specificationsJson: vr.specificationsJson || null,
-          price: Number(vr.price),
-          discountedPrice:
-            typeof vr.discountedPrice === "number" ? vr.discountedPrice : null,
-          currency: vr.currency,
-          initialQuantity: Number(vr.initialQuantity ?? 0),
-        })),
+        variants: v.variants.map((vr) => {
+          const base = {
+            variantName: vr.variantName,
+            specificationsJson: vr.specificationsJson || null,
+            price: Number(vr.price),
+            discountedPrice:
+              typeof vr.discountedPrice === "number" ? vr.discountedPrice : null,
+            currency: vr.currency,
+          };
+          if (isEdit) {
+            // Backend expects { id, stockDelta } for existing variants.
+            // New variants added during edit have id = 0 and are created server-side.
+            return {
+              ...base,
+              id: vr.id ?? 0,
+              stockDelta: Number(vr.stockDelta ?? 0),
+            };
+          }
+          return {
+            ...base,
+            initialQuantity: Number(vr.initialQuantity ?? 0),
+          };
+        }),
         images: (v.images ?? []).map((img) => ({
           imageUrl: img.imageUrl,
           isPrimary: img.isPrimary,
@@ -204,6 +224,10 @@ export default function ProductForm({
     onSuccess: () => {
       toast.success(isEdit ? "Product updated" : "Product created");
       queryClient.invalidateQueries({ queryKey: ["products"] });
+      if (product?.id) {
+        queryClient.invalidateQueries({ queryKey: ["product", product.id] });
+      }
+      queryClient.invalidateQueries({ queryKey: ["inventory"] });
       reset();
       setShowSuccess(true);
     },
@@ -403,84 +427,117 @@ export default function ProductForm({
                         currency: "ETB",
                         price: 0,
                         initialQuantity: 0,
+                        stockDelta: 0,
                       })
                     }
                   >
                     <Plus className="h-3 w-3 mr-1" /> Add variant
                   </Button>
                 </div>
-                {variantsArray.fields.map((field, idx) => (
-                  <Card key={field.id} className="p-3 space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <Field
-                        label="Variant name"
-                        error={errors.variants?.[idx]?.variantName?.message}
-                      >
-                        <Input
-                          {...register(`variants.${idx}.variantName`)}
-                          placeholder="Small / Red"
-                        />
-                      </Field>
-                      <Field label="Specs (optional)">
-                        <Input
-                          {...register(`variants.${idx}.specificationsJson`)}
-                        />
-                      </Field>
-                    </div>
-                    <div className="grid grid-cols-4 gap-2">
-                      <Field
-                        label="Price"
-                        error={errors.variants?.[idx]?.price?.message}
-                      >
-                        <Input
-                          type="number"
-                          step="0.01"
-                          {...register(`variants.${idx}.price`)}
-                        />
-                      </Field>
-                      <Field label="Discounted">
-                        <Input
-                          type="number"
-                          step="0.01"
-                          {...register(`variants.${idx}.discountedPrice`)}
-                        />
-                      </Field>
-                      <Field label="Currency">
-                        <select
-                          {...register(`variants.${idx}.currency`)}
-                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                {variantsArray.fields.map((field, idx) => {
+                  const variantId = watch(`variants.${idx}.id`);
+                  const originalVariant = isEdit && variantId
+                    ? product!.variants.find((v) => v.id === variantId)
+                    : null;
+                  const currentStock = originalVariant?.stockQuantity ?? 0;
+
+                  return (
+                    <Card key={field.id} className="p-3 space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <Field
+                          label="Variant name"
+                          error={errors.variants?.[idx]?.variantName?.message}
                         >
-                          {CURRENCIES.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                      <Field
-                        label="Initial stock"
-                        error={errors.variants?.[idx]?.initialQuantity?.message}
-                      >
-                        <Input
-                          type="number"
-                          min={0}
-                          {...register(`variants.${idx}.initialQuantity`)}
-                          placeholder="0"
-                        />
-                      </Field>
-                    </div>
-                    {variantsArray.fields.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => variantsArray.remove(idx)}
-                      >
-                        <Trash2 className="h-3 w-3 mr-1" /> Remove variant
-                      </Button>
-                    )}
-                  </Card>
-                ))}
+                          <Input
+                            {...register(`variants.${idx}.variantName`)}
+                            placeholder="Small / Red"
+                          />
+                        </Field>
+                        <Field label="Specs (optional)">
+                          <Input
+                            {...register(`variants.${idx}.specificationsJson`)}
+                          />
+                        </Field>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2">
+                        <Field
+                          label="Price"
+                          error={errors.variants?.[idx]?.price?.message}
+                        >
+                          <Input
+                            type="number"
+                            step="0.01"
+                            {...register(`variants.${idx}.price`)}
+                          />
+                        </Field>
+                        <Field label="Discounted">
+                          <Input
+                            type="number"
+                            step="0.01"
+                            {...register(`variants.${idx}.discountedPrice`)}
+                          />
+                        </Field>
+                        <Field label="Currency">
+                          <select
+                            {...register(`variants.${idx}.currency`)}
+                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                          >
+                            {CURRENCIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                        {isEdit ? (
+                          <Field
+                            label="Adjust stock (+/-)"
+                            error={errors.variants?.[idx]?.stockDelta?.message}
+                          >
+                            <div className="space-y-1">
+                              {variantId ? (
+                                <p className="text-xs text-muted-foreground">
+                                  Current: {currentStock}
+                                </p>
+                              ) : (
+                                <p className="text-xs text-muted-foreground">
+                                  New variant
+                                </p>
+                              )}
+                              <Input
+                                type="number"
+                                {...register(`variants.${idx}.stockDelta`)}
+                                placeholder="0"
+                              />
+                            </div>
+                          </Field>
+                        ) : (
+                          <Field
+                            label="Initial stock"
+                            error={errors.variants?.[idx]?.initialQuantity?.message}
+                          >
+                            <Input
+                              type="number"
+                              min={0}
+                              {...register(`variants.${idx}.initialQuantity`)}
+                              placeholder="0"
+                            />
+                          </Field>
+                        )}
+                      </div>
+                      {variantsArray.fields.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => variantsArray.remove(idx)}
+                        >
+                          <Trash2 className="h-3 w-3 mr-1" /> Remove variant
+                        </Button>
+                      )}
+                    </Card>
+                  );
+                })}
               </Card>
 
               <Card className="p-3 space-y-3">

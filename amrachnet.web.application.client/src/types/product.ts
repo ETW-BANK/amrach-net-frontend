@@ -17,6 +17,12 @@ export interface ProductVariant {
   price: number;
   discountedPrice?: number | null;
   currency: string;
+
+  // Read-only fields returned by the backend (ProductVariantDto)
+  stockQuantity?: number | null;
+  reservedQuantity?: number | null;
+
+  // Write-only field sent on create (CreateProductVariantDto) — not returned by the API
   initialQuantity?: number | null;
 }
 

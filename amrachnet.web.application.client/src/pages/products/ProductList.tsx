@@ -40,17 +40,19 @@ export default function ProductList() {
   const { data: products, isLoading, isError, error } = useProducts();
   const [search, setSearch] = useState("");
 
-  const filtered = (products ?? [])
-    .filter((p) =>
-      categoryId > 0 ? categoryIdsInSubtree.includes(p.categoryId) : true
-    )
-    .filter((p) =>
-      search
-        ? `${p.name} ${p.categoryName ?? ""} ${p.supplierName ?? ""}`
-            .toLowerCase()
-            .includes(search.toLowerCase())
-        : true
-    );
+ const filtered = (products ?? [])
+  .filter((p) =>
+    categoryId > 0
+      ? p.categoryId != null && categoryIdsInSubtree.includes(p.categoryId)
+      : true
+  )
+  .filter((p) =>
+    search
+      ? `${p.name} ${p.categoryName ?? ""} ${p.supplierName ?? ""}`
+          .toLowerCase()
+          .includes(search.toLowerCase())
+      : true
+  );
 
   const clearCategory = () => {
     searchParams.delete("category");
