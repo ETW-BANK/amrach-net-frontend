@@ -10,7 +10,7 @@ import { BrandLogo } from "@/components/layout/BrandLogo";
 const items = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/dashboard/users", label: "Users", icon: Users },
-  { to: "/dashboard/supplier-verification", label: "Verify Suppliers", icon: ShieldCheck },
+  { to: "/dashboard/supplier-verification", label: "Companies", icon: ShieldCheck },
   { to: "/dashboard/categories", label: "Categories", icon: FolderTree },  // ← NEW
   { to: "/dashboard/reports", label: "Reports", icon: BarChart3 },
   { to: "/dashboard/settings", label: "Settings", icon: Settings },

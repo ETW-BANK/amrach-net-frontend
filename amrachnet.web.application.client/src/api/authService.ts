@@ -7,11 +7,6 @@ import type {
   RegisterResponse,
 } from "@/types/api";
 
-/**
- * Strip null and undefined values from a plain object.
- * Used so we don't send `companyId: null` when the user didn't select one,
- * or `tin: null` for buyer signups.
- */
 function compact<T extends Record<string, unknown>>(obj: T): Partial<T> {
   const out: Partial<T> = {};
   for (const [key, value] of Object.entries(obj)) {
@@ -35,12 +30,11 @@ export const authService = {
   },
 
   async register(req: RegisterRequest): Promise<RegisterResponse> {
-    // Only send fields that have a value — omit null/undefined.
-    // This way:
-    //   - Buyer signup sends { firstName, ..., role: "Buyer" } — no companyId, no tin
-    //   - Supplier signup sends { firstName, ..., role: "Supplier", tin, licenseNo, ... } — no companyId
-    //   - If a field is required by the backend, its absence will surface as a 400 with a clear message
     const payload = compact({
+      // Discriminator — "TinLookup" | "Manual"
+      path: req.path,
+
+      // Common user fields
       firstName: req.firstName,
       lastName: req.lastName,
       email: req.email,
@@ -49,6 +43,8 @@ export const authService = {
       phoneNumber: req.phoneNumber,
       role: req.role,
       companyId: req.companyId,
+
+      // Path A (TIN lookup) fields
       tin: req.tin,
       licenseNo: req.licenseNo,
       businessNameEnglish: req.businessNameEnglish,
@@ -59,6 +55,14 @@ export const authService = {
       managerNameAmharic: req.managerNameAmharic,
       phoneFromLicense: req.phoneFromLicense,
       capital: req.capital,
+
+      // Path B (manual) fields
+      name: req.name,
+      ownerName: req.ownerName,
+      businessLicenseNumber: req.businessLicenseNumber,
+      businessType: req.businessType,
+      description: req.description,
+      city: req.city,
     });
 
     const { data } = await apiClient.post<RegisterResponse>(

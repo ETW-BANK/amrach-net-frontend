@@ -17,7 +17,6 @@ import Users from "@/components/dashboard/Users";
 import Reports from "@/components/dashboard/Reports";
 import Settings from "@/components/dashboard/Settings";
 import Account from "@/pages/account/Account";
-import SupplierVerification from "@/components/dashboard/SupplierVerification";
 import SupplierSignUp from "@/pages/auth/SupplierSignUp";
 import Products from "@/pages/account/Products";
 import ProductList from "./pages/products/ProductList";
@@ -30,6 +29,7 @@ import QuoteCompare from "./pages/rfq/QuoteCompare";
 import POList from "./pages/purchase-orders/POList";
 import PODetail from "./pages/purchase-orders/PODetail";
 import CategoryManagement from "./pages/dashboard/CategoryManagement";
+import AdminCompanies from "@/pages/admin/AdminCompanies";
 
 const queryClient = new QueryClient();
 
@@ -63,16 +63,17 @@ const App = () => (
               <Route path="/account" element={<Account />} />
               <Route path="/account/products" element={<Products />} />
 
-
               {/* Admin-only dashboard */}
-              <Route element={<RequireRole roles={["Admin"]} />}>
+              <Route element={<RequireRole roles={["Admin", "SuperAdmin"]} />}>
                 <Route path="/dashboard" element={<DashboardLayout />}>
                   <Route index element={<Dashboard />} />
                   <Route path="users" element={<Users />} />
                   <Route path="reports" element={<Reports />} />
                   <Route path="settings" element={<Settings />} />
-                  <Route path="/dashboard/supplier-verification" element={<SupplierVerification />} />
                   <Route path="categories" element={<CategoryManagement />} />
+                  {/* Company verification — mounted inside the dashboard layout */}
+                  <Route path="supplier-verification" element={<AdminCompanies />} />
+                  <Route path="companies" element={<AdminCompanies />} />
                 </Route>
               </Route>
             </Route>

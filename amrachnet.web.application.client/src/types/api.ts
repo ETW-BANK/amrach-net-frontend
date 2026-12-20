@@ -28,14 +28,24 @@ export interface LoginResponse {
 }
 
 export interface RegisterRequest {
-  firstName?: string | null;
-  lastName?: string | null;
+  // Required user fields
   email: string;
   password: string;
   confirmPassword: string;
-  phoneNumber?: string | null;
   role: string;
+
+  // Optional user fields
+  firstName?: string;
+  lastName?: string;
+  phoneNumber?: string;
+
+  // Optional company link — buyer signup omits this
   companyId?: number | null;
+
+  // Path discriminator — "TinLookup" or "Manual"
+  path?: "TinLookup" | "Manual";
+
+  // Path A (TIN lookup) fields
   tin?: string | null;
   licenseNo?: string | null;
   businessNameEnglish?: string | null;
@@ -46,6 +56,14 @@ export interface RegisterRequest {
   managerNameAmharic?: string | null;
   phoneFromLicense?: string | null;
   capital?: number | null;
+
+  // Path B (manual) company fields
+  name?: string | null;
+  ownerName?: string | null;
+  businessLicenseNumber?: string | null;
+  businessType?: string | null;
+  description?: string | null;
+  city?: string | null;
 }
 
 export interface RegisterResponse {

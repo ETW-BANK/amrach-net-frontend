@@ -11,8 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { CheckCircle, Search, ArrowLeft } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { CheckCircle, Search, ArrowLeft, ShieldCheck, ShieldAlert } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
+
+// ============================================================================
+// Types
+// ============================================================================
 
 interface LicenseSummary {
   licenseNo: string;
@@ -37,18 +42,11 @@ interface VerifiedData {
   registeredDate: string;
 }
 
-// --- Registration form now only has email + password ---
-const schema = z
-  .object({
-    email: z.string().email("Enter a valid email"),
-    password: z.string().min(6, "Min 6 characters").max(100),
-    confirmPassword: z.string().min(1, "Confirm your password"),
-  })
-  .refine((v) => v.password === v.confirmPassword, {
-    path: ["confirmPassword"],
-    message: "Passwords do not match",
-  });
-type FormValues = z.infer<typeof schema>;
+type Mode = "choice" | "tin" | "manual";
+
+// ============================================================================
+// Step 1 — Tin Lookup (Path A)
+// ============================================================================
 
 function TinLookupStep({ onVerified }: { onVerified: (data: VerifiedData) => void }) {
   const [tin, setTin] = useState("");
@@ -172,46 +170,14 @@ function TinLookupStep({ onVerified }: { onVerified: (data: VerifiedData) => voi
   );
 }
 
+// ============================================================================
+// Main component
+// ============================================================================
+
 export default function SupplierSignUp() {
-  const navigate = useNavigate();
+ 
+  const [mode, setMode] = useState<Mode>("choice");
   const [verified, setVerified] = useState<VerifiedData | null>(null);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<FormValues>({ resolver: zodResolver(schema) });
-
-  const mutation = useMutation({
-    mutationFn: (v: FormValues) =>
-      authService.register({
-        // Only these two from user input
-        email: v.email,
-        password: v.password,
-        confirmPassword: v.confirmPassword,
-        role: "Supplier",
-        companyId: null,
-        // Everything below is from verified license data
-        firstName: undefined,
-        lastName: undefined,
-        phoneNumber: undefined,
-        tin: verified?.tin,
-        licenseNo: verified?.licenseNo,
-        businessNameEnglish: verified?.businessNameEnglish,
-        sector: verified?.sector,
-        address: verified?.address,
-        registeredDate: verified?.registeredDate,
-        managerName: verified?.managerName,
-        managerNameAmharic: verified?.managerNameAmharic,
-        phoneFromLicense: verified?.phone,
-        capital: verified?.capital,
-      }),
-    onSuccess: () => {
-      toast.success("Supplier account created - please sign in");
-      navigate("/login", { replace: true });
-    },
-    onError: (err) => toast.error(extractApiError(err)),
-  });
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-8 p-6">
@@ -224,74 +190,333 @@ export default function SupplierSignUp() {
           </p>
         </div>
 
-        {!verified ? (
+        {mode === "choice" && (
           <>
+            <div className="space-y-3">
+              <Card
+                className="p-5 cursor-pointer hover:border-primary transition-colors"
+                onClick={() => setMode("tin")}
+              >
+                <div className="flex items-start gap-3">
+                  <ShieldCheck className="h-6 w-6 text-green-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h2 className="font-semibold">I have a TIN</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Enter your 10-digit TIN and we'll verify your business instantly.
+                      You'll be able to publish products right away.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+
+              <Card
+                className="p-5 cursor-pointer hover:border-primary transition-colors"
+                onClick={() => setMode("manual")}
+              >
+                <div className="flex items-start gap-3">
+                  <ShieldAlert className="h-6 w-6 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h2 className="font-semibold">I don't have a TIN</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Register manually with your business details. An admin will
+                      review your account — your products stay hidden until you're
+                      verified.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            </div>
+
+            <div className="text-sm text-muted-foreground text-center border-t pt-4">
+              Not a business? <Link to="/signup" className="underline">Register as a buyer</Link>
+            </div>
+          </>
+        )}
+
+        {mode === "tin" && !verified && (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setMode("choice")}
+              className="self-start -ml-2"
+            >
+              <ArrowLeft className="h-4 w-4 mr-1" /> Back
+            </Button>
             <TinLookupStep onVerified={setVerified} />
             <div className="text-sm text-muted-foreground text-center border-t pt-4">
               Not a business? <Link to="/signup" className="underline">Register as a buyer</Link>
             </div>
           </>
-        ) : (
-          <>
-            <Card className="p-4 border-green-600/40 bg-green-600/5 space-y-2">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="h-5 w-5 text-green-600" />
-                <span className="font-semibold text-green-700">Business verified</span>
-              </div>
-              <div className="text-sm space-y-1">
-                <div><span className="text-muted-foreground">Business:</span> {verified.businessNameEnglish || "(no trade name)"}</div>
-                <div><span className="text-muted-foreground">TIN:</span> {verified.tin}</div>
-                <div><span className="text-muted-foreground">License:</span> {verified.licenseNo}</div>
-                <div><span className="text-muted-foreground">Manager:</span> {verified.managerName}</div>
-                <div><span className="text-muted-foreground">Phone:</span> {verified.phone}</div>
-                <div><span className="text-muted-foreground">Address:</span> {verified.address}</div>
-                <div><span className="text-muted-foreground">Sector:</span> {verified.sector}</div>
-                <div><span className="text-muted-foreground">Status:</span> {verified.licenseStatus}</div>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setVerified(null)}
-                className="mt-2"
-              >
-                <ArrowLeft className="h-4 w-4 mr-1" /> Use a different TIN
-              </Button>
-            </Card>
-
-            <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Only email and password are needed — your name, phone, and business details
-                come from the verified license above.
-              </p>
-
-              <Field label="Email" error={errors.email?.message}>
-                <Input type="email" {...register("email")} placeholder="you@business.com" />
-              </Field>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Password" error={errors.password?.message}>
-                  <Input type="password" {...register("password")} />
-                </Field>
-                <Field label="Confirm" error={errors.confirmPassword?.message}>
-                  <Input type="password" {...register("confirmPassword")} />
-                </Field>
-              </div>
-
-              <Button type="submit" className="w-full" disabled={mutation.isPending}>
-                {mutation.isPending ? "Creating account..." : "Create supplier account"}
-              </Button>
-            </form>
-          </>
         )}
+
+        {mode === "tin" && verified && (
+          <TinVerifiedForm verified={verified} onReset={() => setVerified(null)} />
+        )}
+
+        {mode === "manual" && <ManualRegistrationForm onBack={() => setMode("choice")} />}
       </div>
     </div>
   );
 }
 
-function Field({
-  label, error, children,
-}: { label: string; error?: string; children: React.ReactNode }) {
+// ============================================================================
+// Path A — TIN verified, now create account
+// ============================================================================
+
+const tinSchema = z
+  .object({
+    email: z.string().email("Enter a valid email"),
+    password: z.string().min(6, "Min 6 characters").max(100),
+    confirmPassword: z.string().min(1, "Confirm your password"),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+type TinFormValues = z.infer<typeof tinSchema>;
+
+function TinVerifiedForm({ verified, onReset }: { verified: VerifiedData; onReset: () => void }) {
+  const navigate = useNavigate();
+
+  const { register, handleSubmit, formState: { errors } } = useForm<TinFormValues>({
+    resolver: zodResolver(tinSchema),
+  });
+
+  const mutation = useMutation({
+    mutationFn: (v: TinFormValues) =>
+      authService.register({
+        path: "TinLookup",         // ← tells the backend to auto-verify
+        email: v.email,
+        password: v.password,
+        confirmPassword: v.confirmPassword,
+        role: "Supplier",
+        companyId: null,
+        tin: verified.tin,
+        licenseNo: verified.licenseNo,
+        businessNameEnglish: verified.businessNameEnglish,
+        sector: verified.sector,
+        address: verified.address,
+        registeredDate: verified.registeredDate,
+        managerName: verified.managerName,
+        managerNameAmharic: verified.managerNameAmharic,
+        phoneFromLicense: verified.phone,
+        capital: verified.capital,
+      }),
+    onSuccess: () => {
+      toast.success("Supplier account created - please sign in");
+      navigate("/login", { replace: true });
+    },
+    onError: (err) => toast.error(extractApiError(err)),
+  });
+
+  return (
+    <>
+      <Card className="p-4 border-green-600/40 bg-green-600/5 space-y-2">
+        <div className="flex items-center gap-2">
+          <CheckCircle className="h-5 w-5 text-green-600" />
+          <span className="font-semibold text-green-700">Business verified</span>
+        </div>
+        <div className="text-sm space-y-1">
+          <div><span className="text-muted-foreground">Business:</span> {verified.businessNameEnglish || "(no trade name)"}</div>
+          <div><span className="text-muted-foreground">TIN:</span> {verified.tin}</div>
+          <div><span className="text-muted-foreground">License:</span> {verified.licenseNo}</div>
+          <div><span className="text-muted-foreground">Manager:</span> {verified.managerName}</div>
+          <div><span className="text-muted-foreground">Phone:</span> {verified.phone}</div>
+          <div><span className="text-muted-foreground">Address:</span> {verified.address}</div>
+          <div><span className="text-muted-foreground">Sector:</span> {verified.sector}</div>
+          <div><span className="text-muted-foreground">Status:</span> {verified.licenseStatus}</div>
+        </div>
+        <Button type="button" variant="ghost" size="sm" onClick={onReset} className="mt-2">
+          <ArrowLeft className="h-4 w-4 mr-1" /> Use a different TIN
+        </Button>
+      </Card>
+
+      <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Only email and password are needed — your name, phone, and business details
+          come from the verified license above.
+        </p>
+
+        <Field label="Email" error={errors.email?.message}>
+          <Input type="email" {...register("email")} placeholder="you@business.com" />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Password" error={errors.password?.message}>
+            <Input type="password" {...register("password")} />
+          </Field>
+          <Field label="Confirm" error={errors.confirmPassword?.message}>
+            <Input type="password" {...register("confirmPassword")} />
+          </Field>
+        </div>
+
+        <Button type="submit" className="w-full" disabled={mutation.isPending}>
+          {mutation.isPending ? "Creating account..." : "Create supplier account"}
+        </Button>
+      </form>
+    </>
+  );
+}
+
+// ============================================================================
+// Path B — Manual registration
+// ============================================================================
+
+const manualSchema = z
+  .object({
+    companyName: z.string().min(2, "Company name required").max(200),
+    ownerName: z.string().min(2, "Owner name required").max(200),
+    phoneNumber: z.string().min(7, "Phone number required").max(20),
+    tinNumber: z.string().max(50).optional().or(z.literal("")),
+    businessLicenseNumber: z.string().max(100).optional().or(z.literal("")),
+    businessType: z.string().max(100).optional().or(z.literal("")),
+    description: z.string().max(1000).optional().or(z.literal("")),
+    city: z.string().max(100).optional().or(z.literal("")),
+    address: z.string().max(500).optional().or(z.literal("")),
+    email: z.string().email("Enter a valid email"),
+    password: z.string().min(6, "Min 6 characters").max(100),
+    confirmPassword: z.string().min(1, "Confirm your password"),
+    firstName: z.string().min(1, "First name required").max(100),
+    lastName: z.string().min(1, "Last name required").max(100),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+type ManualFormValues = z.infer<typeof manualSchema>;
+
+function ManualRegistrationForm({ onBack }: { onBack: () => void }) {
+  const navigate = useNavigate();
+
+  const { register, handleSubmit, formState: { errors } } = useForm<ManualFormValues>({
+    resolver: zodResolver(manualSchema),
+  });
+
+  const mutation = useMutation({
+    mutationFn: (v: ManualFormValues) =>
+      authService.register({
+        path: "Manual",             // ← tells the backend to set UnderReview
+        email: v.email,
+        password: v.password,
+        confirmPassword: v.confirmPassword,
+        role: "Supplier",
+        companyId: null,
+        // Company details — user-typed
+        name: v.companyName,
+        ownerName: v.ownerName,
+        tin: v.tinNumber || null,
+        businessLicenseNumber: v.businessLicenseNumber || null,
+        businessType: v.businessType || null,
+        description: v.description || null,
+        city: v.city || null,
+        address: v.address || null,
+        // User details
+        firstName: v.firstName,
+        lastName: v.lastName,
+        phoneNumber: v.phoneNumber,
+      }),
+    onSuccess: () => {
+      toast.success(
+        "Account created. An admin will review your company — you'll be able to publish products once verified."
+      );
+      navigate("/login", { replace: true });
+    },
+    onError: (err) => toast.error(extractApiError(err)),
+  });
+
+  return (
+    <>
+      <Button type="button" variant="ghost" size="sm" onClick={onBack} className="self-start -ml-2">
+        <ArrowLeft className="h-4 w-4 mr-1" /> Back
+      </Button>
+
+      <Card className="p-3 border-amber-600/40 bg-amber-600/5">
+        <p className="text-sm">
+          <strong>Manual registration.</strong> An admin will review your company.
+          Your products stay hidden until you're verified.
+        </p>
+      </Card>
+
+      <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-4">
+        <h2 className="font-semibold">Company details</h2>
+
+        <Field label="Company / Business name" error={errors.companyName?.message}>
+          <Input {...register("companyName")} placeholder="Acme Trading PLC" />
+        </Field>
+
+        <Field label="Owner's full name" error={errors.ownerName?.message}>
+          <Input {...register("ownerName")} placeholder="Jane Doe" />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="TIN (optional)" error={errors.tinNumber?.message}>
+            <Input {...register("tinNumber")} placeholder="10 digits" maxLength={50} />
+          </Field>
+          <Field label="Business license (optional)" error={errors.businessLicenseNumber?.message}>
+            <Input {...register("businessLicenseNumber")} placeholder="License #" maxLength={100} />
+          </Field>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Business type (optional)" error={errors.businessType?.message}>
+            <Input {...register("businessType")} placeholder="Manufacturer / Retailer" />
+          </Field>
+          <Field label="City (optional)" error={errors.city?.message}>
+            <Input {...register("city")} placeholder="Addis Ababa" />
+          </Field>
+        </div>
+
+        <Field label="Address (optional)" error={errors.address?.message}>
+          <Textarea rows={2} {...register("address")} placeholder="Street address" />
+        </Field>
+
+        <Field label="Description (optional)" error={errors.description?.message}>
+          <Textarea rows={2} {...register("description")} placeholder="What your business does" />
+        </Field>
+
+        <h2 className="font-semibold pt-2">Your account</h2>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="First name" error={errors.firstName?.message}>
+            <Input {...register("firstName")} />
+          </Field>
+          <Field label="Last name" error={errors.lastName?.message}>
+            <Input {...register("lastName")} />
+          </Field>
+        </div>
+
+        <Field label="Phone number" error={errors.phoneNumber?.message}>
+          <Input {...register("phoneNumber")} placeholder="+251 911 234 567" type="tel" />
+        </Field>
+
+        <Field label="Email" error={errors.email?.message}>
+          <Input type="email" {...register("email")} placeholder="you@business.com" />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Password" error={errors.password?.message}>
+            <Input type="password" {...register("password")} />
+          </Field>
+          <Field label="Confirm" error={errors.confirmPassword?.message}>
+            <Input type="password" {...register("confirmPassword")} />
+          </Field>
+        </div>
+
+        <Button type="submit" className="w-full" disabled={mutation.isPending}>
+          {mutation.isPending ? "Creating account..." : "Register company"}
+        </Button>
+      </form>
+    </>
+  );
+}
+
+// ============================================================================
+// Field helper
+// ============================================================================
+
+function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
       <Label>{label}</Label>
