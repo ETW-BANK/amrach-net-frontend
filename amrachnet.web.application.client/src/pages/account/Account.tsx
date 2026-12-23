@@ -3,6 +3,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import CompanyVerificationStatus from "@/components/company/CompanyVerificationStatus";
 import {
   LogOut, Store, Package, Settings, User as UserIcon, FileText, ShoppingBag,
 } from "lucide-react";
@@ -51,17 +52,19 @@ export default function Account() {
           </div>
         </div>
 
-        {isSupplier && user?.companyName && (
-          <Card className="p-6 space-y-2 border-green-600/40 bg-green-600/5">
+        {/* Company Verification Widget */}
+        {user?.companyId && (
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">Your Business</h2>
-              <Badge className="bg-green-600 text-white">Verified</Badge>
+              {user.companyName && (
+                <span className="text-sm text-muted-foreground">
+                  {user.companyName} · ID #{user.companyId}
+                </span>
+              )}
             </div>
-            <div className="grid gap-2 text-sm">
-              <div><span className="text-muted-foreground">Company:</span> {user.companyName}</div>
-              <div><span className="text-muted-foreground">Company ID:</span> {user.companyId ?? "—"}</div>
-            </div>
-          </Card>
+            <CompanyVerificationStatus companyId={user.companyId} />
+          </div>
         )}
 
         <div className="grid gap-4 md:grid-cols-2">

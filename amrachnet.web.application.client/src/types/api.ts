@@ -100,20 +100,27 @@ export interface CompanyLocation {
 export interface CompanyDto {
   id: number;
   name: string;
+  ownerName?: string | null;
   description?: string | null;
   businessType?: string | null;
-  tin?: string;
-  businessLicenseNumber?: string;
+  tin?: string | null;
+  businessLicenseNumber?: string | null;
   yearsInBusiness?: number;
   website?: string | null;
   establishedDate?: string;
-  verificationStatus?: string;
+  verificationStatus: number;
+  verificationNotes?: string | null;
+  verifiedAt?: string | null;
   rating?: number;
   totalReviews?: number;
   defaultLocationId?: number | null;
-  locations?: CompanyLocation[] | null;
+  locations?: Array<{
+    id: number;
+    companyId?: number;
+    city?: string | null;
+    address?: string | null;
+  }>;
 }
-
 export interface CreateCompanyLocationDto {
   address?: string;
   city?: string;
